@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Radio Ko'ē Pyahu</title>
+<meta name="description" content="Escuchá Radio Ko'ē Pyahu en vivo.">
+<meta name="theme-color" content="#12141a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ko'ē Pyahu">
+<meta property="og:title" content="Radio Ko'ē Pyahu · En vivo">
+<meta property="og:description" content="Tocá para escuchar la radio.">
+<meta property="og:image" content="icon-512.png">
+<style>
+  :root { --bg:#12141a; --fg:#e8e8ea; --dim:#a7acbb; --gold:#e0b04a; --red:#ff3b3b; --g:#34d399; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg);
+               font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; overflow:hidden; }
+  #bg { position:fixed; inset:0; background:center/cover no-repeat; transition:opacity .8s; }
+  #shade { position:fixed; inset:0; background:linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,.55) 55%,rgba(0,0,0,.8)); }
+  main { position:relative; height:100%; display:flex; flex-direction:column; align-items:center;
+         justify-content:space-between; padding:calc(env(safe-area-inset-top) + 28px) 22px calc(env(safe-area-inset-bottom) + 16px); }
+  .top { text-align:center; }
+  h1 { margin:0; font-size:26px; letter-spacing:.02em; text-shadow:0 2px 12px #000; }
+  .status { margin-top:6px; font-size:14px; color:var(--dim); text-shadow:0 1px 6px #000; }
+  .status.live { color:#fff; } .status.live::before { content:"● "; color:var(--red); }
+  .center { display:flex; flex-direction:column; align-items:center; gap:22px; width:100%; }
+  #logo { width:min(64vw,280px); height:min(64vw,280px); border-radius:50%; filter:drop-shadow(0 10px 30px rgba(0,0,0,.6)); }
+  #logo.spin { animation:spin 14s linear infinite; }
+  #logo.spin.paused { animation-play-state:paused; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  #now { min-height:22px; font-size:16px; text-align:center; max-width:90vw; text-shadow:0 1px 8px #000; }
+  #play { width:84px; height:84px; border-radius:50%; border:0; cursor:pointer; background:#fff; color:#111;
+          display:grid; place-items:center; box-shadow:0 8px 30px rgba(0,0,0,.5); }
+  #play svg { width:38px; height:38px; }
+  .vol { display:flex; align-items:center; gap:10px; width:min(80vw,320px); }
+  .vol svg { width:22px; height:22px; fill:#fff; flex:none; }
+  input[type=range] { width:100%; accent-color:#fff; }
+  .bottom { display:flex; flex-direction:column; align-items:center; gap:10px; width:100%; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  .btn { border:1px solid rgba(255,255,255,.35); background:rgba(0,0,0,.35); color:#fff; border-radius:999px;
+         padding:9px 16px; font-size:14px; cursor:pointer; backdrop-filter:blur(6px); }
+  .btn.install { background:var(--gold); color:#111; border-color:var(--gold); font-weight:600; }
+  .hidden { display:none !important; }
+  .copy { font-size:13px; color:#fff; font-weight:600; text-shadow:0 1px 6px #000; }
+  .credit { font-family:Georgia,serif; font-style:italic; color:var(--gold); font-size:12.5px;
+            letter-spacing:.06em; text-shadow:0 1px 6px #000; }
+  /* galería de fondos */
+  #gallery { position:fixed; inset:0; background:rgba(10,11,15,.96); z-index:5; overflow:auto;
+             padding:calc(env(safe-area-inset-top) + 18px) 14px 24px; }
+  #gallery h2 { margin:0 0 12px; font-size:18px; display:flex; justify-content:space-between; align-items:center; }
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .cell { position:relative; aspect-ratio:3/4; border-radius:10px; overflow:hidden; background:#222 center/cover;
+          border:2px solid transparent; cursor:pointer; display:flex; align-items:flex-end; justify-content:center; }
+  .cell.sel { border-color:var(--gold); }
+  .cell span { width:100%; text-align:center; font-size:12px; padding:5px 3px; background:linear-gradient(transparent,rgba(0,0,0,.8)); }
+  #iosTip { position:fixed; left:12px; right:12px; bottom:calc(env(safe-area-inset-bottom) + 12px); z-index:6;
+            background:#fff; color:#111; border-radius:14px; padding:14px 16px; font-size:14px; line-height:1.45;
+            box-shadow:0 10px 30px rgba(0,0,0,.5); }
+</style>
+</head>
+<body>
+<div id="bg"></div><div id="shade"></div>
+<main>
+  <div class="top">
+    <h1>Radio Ko'ē Pyahu</h1>
+    <div id="status" class="status">Tocá ▶ para escuchar</div>
+  </div>
+  <div class="center">
+    <img id="logo" class="spin paused" src="logo.png" alt="Logo de Radio Ko'ē Pyahu">
+    <div id="now"></div>
+    <button id="play" aria-label="Escuchar">
+      <svg id="icoPlay" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+      <svg id="icoPause" class="hidden" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+    </button>
+    <div class="vol">
+      <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3z"/></svg>
+      <input id="vol" type="range" min="0" max="1" step="0.01" value="1" aria-label="Volumen">
+      <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05A4.5 4.5 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06a9 9 0 0 0 0-17.54z"/></svg>
+    </div>
+  </div>
+  <div class="bottom">
+    <div class="row">
+      <button id="btnInstall" class="btn install hidden">⬇ Instalar la app</button>
+      <button id="btnBg" class="btn">🖼 Fondos</button>
+      <button id="btnShare" class="btn">↗ Compartir</button>
+    </div>
+    <div class="copy">© Radio Ko'ē Pyahu</div>
+    <div class="credit">✦ Creado por Marcos Núñez ✦</div>
+  </div>
+</main>
+
+<div id="gallery" class="hidden">
+  <h2>Elegí un fondo <button id="closeGal" class="btn">Listo</button></h2>
+  <div id="grid" class="grid"></div>
+</div>
+<div id="iosTip" class="hidden">
+  Para instalarla en el iPhone: tocá <b>Compartir</b> (el cuadrado con la flecha) y después
+  <b>«Agregar a inicio»</b>. <br><button class="btn" style="color:#111;border-color:#111;margin-top:8px" id="closeTip">Entendido</button>
+</div>
+<audio id="audio" preload="none"></audio>
+
+<script>
+const STATION = "Radio Ko'ē Pyahu";
+const DEFAULT_LINK = "https://desktop-amrl4hj.tail68e87c.ts.net/live.mp3";
+const PANEL = "../radio.json";          // el mismo archivo que maneja tu panel
+const N_BG = 15;
+const $ = (id) => document.getElementById(id);
+const audio = $("audio");
+let link = DEFAULT_LINK, wantPlay = false, retry = 0, retryTimer = null, deferredInstall = null;
+
+function store(k, v) {
+  try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; }
+}
+
+// ---------- link de la radio (panel)
+async function loadLink() {
+  const cached = store("link");
+  if (cached) link = cached;
+  try {
+    const r = await fetch(PANEL + "?t=" + Math.floor(Date.now() / 60000), { cache: "no-store" });
+    const j = await r.json();
+    const l = (j.link || j.stream_url || "").trim();
+    if (/^https?:\/\//i.test(l) && l !== link) {
+      link = l; store("link", l);
+      if (wantPlay) start();               // cambió mientras sonaba: reconectar
+    }
+  } catch (e) { /* sin panel: se usa el último link conocido */ }
+}
+
+// ---------- reproducción
+function setStatus(text, live) { $("status").textContent = text; $("status").classList.toggle("live", !!live); }
+function setUi(playing) {
+  $("icoPlay").classList.toggle("hidden", playing);
+  $("icoPause").classList.toggle("hidden", !playing);
+  $("play").setAttribute("aria-label", playing ? "Pausar" : "Escuchar");
+  $("logo").classList.toggle("paused", !playing);
+}
+function start() {
+  clearTimeout(retryTimer);
+  wantPlay = true;
+  setStatus("Conectando...");
+  audio.src = link + (link.includes("?") ? "&" : "?") + "r=" + Date.now();  // siempre en vivo, sin caché
+  audio.play().catch(() => { setStatus("Tocá ▶ para escuchar"); wantPlay = false; setUi(false); });
+  setUi(true);
+  mediaSession();
+}
+function stop() {
+  wantPlay = false;
+  clearTimeout(retryTimer);
+  audio.pause(); audio.removeAttribute("src"); audio.load();
+  setUi(false); setStatus("Pausado"); $("now").textContent = "";
+}
+function reconnect() {
+  if (!wantPlay) return;
+  retry++;
+  const wait = Math.min(15000, 2000 * retry);
+  setStatus(navigator.onLine ? "Reconectando..." : "Sin Internet: esperando señal...");
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(async () => { await loadLink(); if (wantPlay) start(); }, wait);
+}
+audio.addEventListener("playing", () => { retry = 0; setStatus("EN VIVO", true); setUi(true); });
+audio.addEventListener("waiting", () => wantPlay && setStatus("Cargando..."));
+audio.addEventListener("error", reconnect);
+audio.addEventListener("ended", reconnect);
+audio.addEventListener("stalled", () => { if (wantPlay) setTimeout(() => { if (audio.readyState < 3) reconnect(); }, 8000); });
+window.addEventListener("online", () => { if (wantPlay && audio.paused) start(); });
+$("play").onclick = () => (wantPlay ? stop() : start());
+$("vol").oninput = (e) => { audio.volume = +e.target.value; store("vol", e.target.value); };
+const v = store("vol"); if (v !== null) { $("vol").value = v; audio.volume = +v; }
+
+function mediaSession(title) {
+  if (!("mediaSession" in navigator)) return;
+  navigator.mediaSession.metadata = new MediaMetadata({
+    title: title || STATION, artist: title ? STATION : "En vivo",
+    artwork: [{ src: "icon-512.png", sizes: "512x512", type: "image/png" }] });
+  navigator.mediaSession.setActionHandler("play", start);
+  navigator.mediaSession.setActionHandler("pause", stop);
+  try { navigator.mediaSession.setActionHandler("stop", stop); } catch (e) {}
+}
+
+// ---------- canción que suena (si el servidor lo informa)
+async function nowPlaying() {
+  if (!wantPlay) return;
+  try {
+    const u = new URL(link);
+    const r = await fetch(u.origin + "/status-json.xsl", { cache: "no-store" });
+    let src = (await r.json()).icestats.source;
+    if (Array.isArray(src)) src = src.find((s) => (s.listenurl || "").includes(u.pathname)) || src[0];
+    const t = (src && src.title || "").trim();
+    if (t && t !== $("now").textContent) { $("now").textContent = t; mediaSession(t); }
+  } catch (e) { /* no disponible */ }
+}
+setInterval(nowPlaying, 15000);
+
+// ---------- fondos: automático (cambia cada lunes) o elegido
+function weeklyBg() {
+  const now = new Date();
+  const local = now.getTime() - now.getTimezoneOffset() * 60000;
+  const days = Math.floor(local / 86400000);
+  const week = Math.floor((days + 3) / 7);            // semanas que empiezan el lunes
+  return ((week % N_BG) + N_BG) % N_BG + 1;
+}
+const bgUrl = (n) => `fondo_${String(n).padStart(2, "0")}.jpg`;
+function applyBg() {
+  const choice = store("bg") || "auto";
+  const n = choice === "auto" ? weeklyBg() : +choice;
+  $("bg").style.backgroundImage = n > 0 ? `url(${bgUrl(n)})` : "none";
+}
+function openGallery() {
+  const choice = store("bg") || "auto";
+  const grid = $("grid"); grid.innerHTML = "";
+  const items = [["auto", "Automático · cambia cada semana", bgUrl(weeklyBg())], ["0", "Sin fondo", ""]];
+  for (let i = 1; i <= N_BG; i++) items.push([String(i), `Fondo ${i}`, bgUrl(i)]);
+  for (const [val, label, img] of items) {
+    const c = document.createElement("div");
+    c.className = "cell" + (val === choice ? " sel" : "");
+    if (img) c.style.backgroundImage = `url(${img})`;
+    c.innerHTML = `<span>${label}</span>`;
+    c.onclick = () => { store("bg", val); applyBg(); openGallery(); };
+    grid.appendChild(c);
+  }
+  $("gallery").classList.remove("hidden");
+}
+$("btnBg").onclick = openGallery;
+$("closeGal").onclick = () => $("gallery").classList.add("hidden");
+
+// ---------- instalar como app
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault(); deferredInstall = e; $("btnInstall").classList.remove("hidden");
+});
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+if (isIOS && !standalone) $("btnInstall").classList.remove("hidden");
+$("btnInstall").onclick = async () => {
+  if (deferredInstall) {
+    deferredInstall.prompt();
+    await deferredInstall.userChoice;
+    deferredInstall = null; $("btnInstall").classList.add("hidden");
+  } else if (isIOS) {
+    $("iosTip").classList.remove("hidden");
+  }
+};
+$("closeTip").onclick = () => $("iosTip").classList.add("hidden");
+window.addEventListener("appinstalled", () => $("btnInstall").classList.add("hidden"));
+
+// ---------- compartir
+$("btnShare").onclick = async () => {
+  const url = location.href.split("#")[0].split("?")[0];
+  const data = { title: STATION, text: `Escuchá ${STATION} en vivo:`, url };
+  if (navigator.share) { try { await navigator.share(data); } catch (e) {} }
+  else { try { await navigator.clipboard.writeText(url); setStatus("Link copiado ✔"); } catch (e) { prompt("Copiá el link:", url); } }
+};
+
+// ---------- inicio
+applyBg();
+loadLink();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { applyBg(); loadLink(); } });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
