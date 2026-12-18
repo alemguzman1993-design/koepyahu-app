@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel · Radio Ko'ē Pyahu</title>
+<meta name="robots" content="noindex">
+<style>
+  :root { --bg:#0b0d16; --panel:#151a2b; --line:#26304a; --fg:#eef0f6; --dim:#97a0b8;
+          --g:#34d399; --t:#22d3ee; --v:#a78bfa; --red:#ff5d73; --gold:#e0b04a; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+         color:var(--fg); background:var(--bg); }
+  .aurora { position:fixed; inset:0 0 auto 0; height:260px; z-index:-1; opacity:.55; filter:blur(38px);
+            background:radial-gradient(60% 70% at 20% 10%,var(--g),transparent 70%),
+                       radial-gradient(50% 60% at 55% 0%,var(--t),transparent 70%),
+                       radial-gradient(55% 70% at 90% 15%,var(--v),transparent 70%); }
+  main { max-width:520px; margin:0 auto; padding:36px 18px 40px; }
+  h1 { margin:0 0 4px; font-size:26px; }
+  .sub { color:var(--dim); margin:0 0 22px; font-size:14px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:20px; margin-bottom:16px; }
+  label { display:block; font-size:13px; color:var(--dim); margin:0 0 6px; }
+  input[type=text], input[type=password], input[type=url] {
+    width:100%; padding:13px 14px; border-radius:10px; border:1px solid var(--line); background:#0e1220;
+    color:var(--fg); font-size:16px; outline:none; }
+  input:focus { border-color:var(--t); }
+  .row { display:flex; gap:10px; margin-top:14px; flex-wrap:wrap; }
+  button { flex:1; min-width:120px; padding:13px 14px; border:0; border-radius:10px; font-size:16px; font-weight:600;
+           cursor:pointer; color:#0b0d16; background:linear-gradient(90deg,var(--g),var(--t)); }
+  button.alt { background:#222a40; color:var(--fg); border:1px solid var(--line); }
+  button:disabled { opacity:.5; cursor:default; }
+  .check { display:flex; align-items:center; gap:8px; margin-top:12px; color:var(--dim); font-size:14px; }
+  .msg { margin-top:14px; font-size:14px; min-height:20px; }
+  .ok { color:var(--g); } .err { color:var(--red); }
+  .current { font-family:ui-monospace,Consolas,monospace; font-size:13px; word-break:break-all; color:var(--g); }
+  .hidden { display:none; }
+  .help { color:var(--dim); font-size:13px; line-height:1.5; }
+  .help a { color:var(--t); }
+  footer { text-align:center; color:var(--gold); font-family:Georgia,serif; font-style:italic; font-size:13px;
+           letter-spacing:.05em; margin-top:26px; }
+</style>
+</head>
+<body>
+<div class="aurora"></div>
+<main>
+  <h1>Panel de la radio</h1>
+  <p class="sub">Radio Ko'ē Pyahu · link de la app</p>
+
+  <!-- Entrar -->
+  <section id="login" class="card">
+    <label for="key">Clave de acceso</label>
+    <input id="key" type="password" autocomplete="current-password" placeholder="github_pat_...">
+    <div class="check"><input id="remember" type="checkbox" checked><label for="remember" style="margin:0">Recordar en este celular</label></div>
+    <div class="row"><button id="btnLogin">Entrar</button></div>
+    <div id="loginMsg" class="msg"></div>
+  </section>
+
+  <!-- Panel -->
+  <section id="panel" class="hidden">
+    <div class="card">
+      <label>Link que usan las apps ahora</label>
+      <div id="current" class="current">—</div>
+    </div>
+    <div class="card">
+      <label for="link">Link nuevo de la radio</label>
+      <input id="link" type="url" inputmode="url" placeholder="https://...">
+      <div class="row">
+        <button id="btnTest" class="alt">▶ Probar</button>
+        <button id="btnSave">Guardar</button>
+      </div>
+      <div id="msg" class="msg"></div>
+      <audio id="player" preload="none"></audio>
+    </div>
+    <div class="card help">
+      Al guardar, cada app toma el link nuevo la próxima vez que se abre (puede tardar hasta 5 minutos).
+      Si la radio está sonando con la app abierta, cerrala y abrila de nuevo.
+    </div>
+    <div class="row"><button id="btnLogout" class="alt">Salir</button></div>
+  </section>
+
+  <footer>✦ Creado por Marcos Núñez ✦</footer>
+</main>
+
+<script>
+const OWNER = "alemguzman1993-design";
+const REPO = "koepyahu-app";
+const FILE = "radio.json";
+const API = `https://api.github.com/repos/${OWNER}/${REPO}/contents/${FILE}`;
+
+const $ = (id) => document.getElementById(id);
+let token = "";
+let sha = null;
+
+function store(get, value) {
+  try {
+    if (get) return localStorage.getItem("panel_key") || "";
+    if (value) localStorage.setItem("panel_key", value); else localStorage.removeItem("panel_key");
+  } catch (e) { return ""; }
+}
+
+function say(el, text, ok) {
+  el.textContent = text;
+  el.className = "msg " + (ok === true ? "ok" : ok === false ? "err" : "");
+}
+
+function headers() {
+  return { "Authorization": "Bearer " + token, "Accept": "application/vnd.github+json",
+           "X-GitHub-Api-Version": "2022-11-28" };
+}
+
+function b64encode(text) {
+  const bytes = new TextEncoder().encode(text);
+  let bin = ""; bytes.forEach((b) => bin += String.fromCharCode(b));
+  return btoa(bin);
+}
+function b64decode(b64) {
+  const bin = atob(b64.replace(/\n/g, ""));
+  return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+}
+
+async function load() {
+  const r = await fetch(API + "?t=" + Date.now(), { headers: headers(), cache: "no-store" });
+  if (r.status === 401 || r.status === 403) throw new Error("clave");
+  if (r.status === 404) { sha = null; return ""; }      // todavía no existe: se crea al guardar
+  if (!r.ok) throw new Error("GitHub respondió " + r.status);
+  const j = await r.json();
+  sha = j.sha;
+  try { return (JSON.parse(b64decode(j.content)).link || "").trim(); } catch (e) { return ""; }
+}
+
+async function enter(key, remember) {
+  token = key.trim();
+  if (!token) { say($("loginMsg"), "Escribí la clave.", false); return; }
+  $("btnLogin").disabled = true;
+  say($("loginMsg"), "Entrando...");
+  try {
+    const link = await load();
+    // comprobar que la clave puede escribir en el repositorio
+    const rr = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}`, { headers: headers() });
+    const repo = rr.ok ? await rr.json() : null;
+    if (!repo || !(repo.permissions && repo.permissions.push)) throw new Error("permiso");
+    if (remember) store(false, token);
+    $("current").textContent = link || "(todavía no hay link guardado)";
+    $("link").value = link;
+    $("login").classList.add("hidden");
+    $("panel").classList.remove("hidden");
+    say($("loginMsg"), "");
+  } catch (e) {
+    token = "";
+    store(false, "");
+    say($("loginMsg"), e.message === "clave" ? "Clave incorrecta o vencida."
+      : e.message === "permiso" ? "La clave no tiene permiso para cambiar koepyahu-app (Contents: Read and write)."
+      : "No se pudo entrar: " + e.message, false);
+  } finally {
+    $("btnLogin").disabled = false;
+  }
+}
+
+async function save() {
+  const link = $("link").value.trim();
+  if (!/^https?:\/\/\S+$/i.test(link)) { say($("msg"), "El link tiene que empezar con http:// o https:// y no tener espacios.", false); return; }
+  $("btnSave").disabled = true;
+  say($("msg"), "Guardando...");
+  try {
+    await load();   // sha actualizado por si se cambió desde otro lado
+    const body = { message: "Panel: cambiar link de la radio",
+                   content: b64encode(JSON.stringify({ link }, null, 2) + "\n") };
+    if (sha) body.sha = sha;
+    const r = await fetch(API, { method: "PUT", headers: { ...headers(), "Content-Type": "application/json" },
+                                 body: JSON.stringify(body) });
+    if (!r.ok) throw new Error("GitHub respondió " + r.status);
+    sha = (await r.json()).content.sha;
+    $("current").textContent = link;
+    say($("msg"), "✔ Guardado. Las apps lo toman al abrirse (hasta 5 minutos).", true);
+  } catch (e) {
+    say($("msg"), "No se pudo guardar: " + e.message, false);
+  } finally {
+    $("btnSave").disabled = false;
+  }
+}
+
+function test() {
+  const p = $("player");
+  const link = $("link").value.trim();
+  if (!p.paused) { p.pause(); p.removeAttribute("src"); p.load(); $("btnTest").textContent = "▶ Probar"; return; }
+  if (!/^https?:\/\//i.test(link)) { say($("msg"), "Escribí un link para probar.", false); return; }
+  say($("msg"), "Conectando...");
+  p.src = link;
+  p.play().then(() => { $("btnTest").textContent = "■ Parar"; say($("msg"), "✔ Suena: el link funciona.", true); })
+          .catch(() => say($("msg"), "No suena. Revisá que AlemCast esté transmitiendo y el link esté bien.", false));
+}
+
+$("btnLogin").onclick = () => enter($("key").value, $("remember").checked);
+$("key").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btnLogin").click(); });
+$("btnSave").onclick = save;
+$("btnTest").onclick = test;
+$("player").addEventListener("error", () => { if ($("player").getAttribute("src")) { $("btnTest").textContent = "▶ Probar";
+  say($("msg"), "No suena. Revisá que AlemCast esté transmitiendo y el link esté bien.", false); } });
+$("btnLogout").onclick = () => { store(false, ""); token = ""; location.reload(); };
+
+const saved = store(true);
+if (saved) enter(saved, true);
+</script>
+</body>
+</html>
