@@ -80,7 +80,7 @@
     <div class="vol">
       <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3z"/></svg>
       <input id="vol" type="range" min="0" max="1" step="0.01" value="1" aria-label="Volumen">
-      <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05A4.5 4.5 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06a9 9 0 0 0 0-17.54z"/></svg>
+      <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.970v8.05A4.5 4.5 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06a9 9 0 0 0 0-17.54z"/></svg>
     </div>
   </div>
   <div class="bottom">
@@ -119,7 +119,7 @@ function store(k, v) {
 
 // ---------- configuración del panel (link, respaldo, fondo)
 // source: "main" = la radio · "forced" = respaldo puesto desde el panel · "auto" = respaldo porque la radio se cortó
-const cfg = { main: DEFAULT_LINK, backup: "", backupName: "", mode: "normal", auto: true, bg: "auto" };
+const cfg = { main: DEFAULT_LINK, backup: "", backupName: "", mode: "normal", auto: true, bg: "auto", schedule: [] };
 let source = "main", playingUrl = "", fails = 0, probeTimer = null, probing = false;
 
 function readCfg(j) {
@@ -129,11 +129,35 @@ function readCfg(j) {
   if (m) cfg.main = m.trim();
   cfg.backup = ok(j.backup) ? j.backup.trim() : "";
   cfg.backupName = (j.backup_name || "otra radio").trim();
-  cfg.mode = j.mode === "backup" && cfg.backup ? "backup" : "normal";
+  cfg.mode = j.mode === "backup" ? "backup" : "normal";
   cfg.auto = j.auto !== false;
   cfg.bg = j.bg === undefined || j.bg === null ? "auto" : String(j.bg);
+  cfg.schedule = Array.isArray(j.schedule) ? j.schedule.filter((e) => e && ok(e.url) && Array.isArray(e.days)) : [];
 }
-function urlFor(src) { return src === "main" ? cfg.main : cfg.backup; }
+
+// Programación del respaldo (hora de Paraguay): a ciertas horas suena otra radio.
+function pyNow() {
+  try {
+    const p = new Intl.DateTimeFormat("en-US", { timeZone: "America/Asuncion", weekday: "short",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date());
+    const g = (t) => (p.find((x) => x.type === t) || {}).value;
+    return { day: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(g("weekday")), min: (+g("hour") % 24) * 60 + (+g("minute")) };
+  } catch (e) { const d = new Date(); return { day: d.getDay(), min: d.getHours() * 60 + d.getMinutes() }; }
+}
+const toMin = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ""); return m ? (+m[1]) * 60 + (+m[2]) : -1; };
+function backupNow() {
+  const { day, min } = pyNow();
+  for (const e of cfg.schedule) {
+    const a = toMin(e.start), b = toMin(e.end), days = e.days;
+    if (a < 0 || b < 0 || a === b) continue;
+    if (a < b ? (days.includes(day) && min >= a && min < b)
+              : ((days.includes(day) && min >= a) || (days.includes((day + 6) % 7) && min < b)))
+      return { url: e.url.trim(), name: e.name || "otra radio" };
+  }
+  return { url: cfg.backup, name: cfg.backupName };
+}
+const hasBackup = () => !!backupNow().url;
+function urlFor(src) { return src === "main" ? cfg.main : backupNow().url; }
 
 async function loadLink() {
   try { readCfg(JSON.parse(store("cfg") || "null")); } catch (e) {}
@@ -148,7 +172,7 @@ async function loadLink() {
   let want = source;
   if (cfg.mode === "backup") want = "forced";
   else if (source === "forced") want = "main";
-  if (want === "auto" && !cfg.backup) want = "main";
+  if (want !== "main" && !hasBackup()) want = "main";
   const changed = want !== source || urlFor(want) !== playingUrl;
   source = want;
   if (source === "auto") scheduleProbe(); else stopProbe();
@@ -157,8 +181,8 @@ async function loadLink() {
 }
 
 function showSource() {
-  if (source === "forced") $("now").textContent = "Programación especial: " + cfg.backupName;
-  else if (source === "auto") $("now").textContent = "Mientras volvemos, sonando: " + cfg.backupName;
+  if (source === "forced") $("now").textContent = "Programación especial: " + backupNow().name;
+  else if (source === "auto") $("now").textContent = "Mientras volvemos, sonando: " + backupNow().name;
   else if ($("now").textContent.startsWith("Programación") || $("now").textContent.startsWith("Mientras")) $("now").textContent = "";
 }
 
@@ -179,7 +203,7 @@ function start() {
   audio.play().catch(() => { setStatus("Tocá ▶ para escuchar"); wantPlay = false; setUi(false); });
   setUi(true);
   showSource();
-  mediaSession(source === "main" ? "" : cfg.backupName);
+  mediaSession(source === "main" ? "" : backupNow().name);
 }
 function stop() {
   wantPlay = false;
@@ -189,7 +213,7 @@ function stop() {
 }
 function reconnect() {
   if (!wantPlay) return;
-  if (source === "main" && cfg.auto && cfg.backup && navigator.onLine) {
+  if (source === "main" && cfg.auto && hasBackup() && navigator.onLine) {
     fails++;
     if (fails >= 2) {                      // la radio no responde (¿se fue la luz?): pasar al respaldo
       fails = 0; retry = 0; source = "auto";
@@ -330,6 +354,8 @@ applyBg();
 loadLink();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { applyBg(); loadLink(); } });
 setInterval(() => { if (wantPlay) loadLink(); }, 120000);   // mientras suena, revisa el panel cada 2 minutos
+// cuando suena el respaldo, cambia de radio a la hora programada
+setInterval(() => { if (wantPlay && source !== "main" && urlFor(source) !== playingUrl) start(); }, 30000);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>
