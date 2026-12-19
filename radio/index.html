@@ -169,6 +169,37 @@ function readCfg(j) {
   cfg.auto = j.auto !== false;
   cfg.bg = j.bg === undefined || j.bg === null ? "auto" : String(j.bg);
   cfg.schedule = Array.isArray(j.schedule) ? j.schedule.filter((e) => e && ok(e.url) && Array.isArray(e.days)) : [];
+  // en vivo desde el celular (Caster.fm): funciona aunque no haya luz en la radio
+  const lv = j.live || {};
+  cfg.live = { url: /^https:\/\//i.test(lv.url || "") ? lv.url.trim() : "", name: (lv.name || "En vivo").trim(),
+               auto: !!lv.auto, until: Date.parse(lv.until || "") || 0 };
+}
+
+// ---------- En vivo (Caster.fm): si está habilitado y alguien transmite, la radio pasa sola
+let liveBack = "main", liveTimer = null, liveCool = 0, liveChecking = false;
+const liveAllowed = () => !!(cfg.live && cfg.live.url && (cfg.live.auto || Date.now() < cfg.live.until));
+function liveProbe() {
+  if (!wantPlay || source === "live" || liveChecking || !liveAllowed() || Date.now() < liveCool) return;
+  liveChecking = true;
+  const t = new Audio(); t.muted = true; t.preload = "auto";
+  let done = false;
+  const finish = (ok) => {
+    if (done) return; done = true; liveChecking = false;
+    t.pause(); t.removeAttribute("src"); t.load();
+    if (ok && wantPlay && source !== "live" && liveAllowed()) { liveBack = source; source = "live"; stopProbe(); start(); }
+  };
+  t.addEventListener("canplay", () => finish(true));
+  t.addEventListener("playing", () => finish(true));
+  t.addEventListener("error", () => finish(false));
+  setTimeout(() => finish(false), 10000);
+  t.src = cfg.live.url + (cfg.live.url.includes("?") ? "&" : "?") + "probe=" + Date.now();
+  t.play().catch(() => {});
+}
+function liveEnd() {                       // terminó la transmisión en vivo: vuelve lo de antes
+  liveCool = Date.now() + 30000;
+  source = liveBack === "live" ? "main" : liveBack;
+  if (source === "auto") scheduleProbe();
+  if (wantPlay) start();
 }
 
 // Programación del respaldo (hora de Paraguay): a ciertas horas suena otra radio.
@@ -193,7 +224,7 @@ function backupNow() {
   return { url: cfg.backup, name: cfg.backupName };
 }
 const hasBackup = () => !!backupNow().url;
-function urlFor(src) { return src === "main" ? cfg.main : backupNow().url; }
+function urlFor(src) { return src === "live" ? cfg.live.url : src === "main" ? cfg.main : backupNow().url; }
 
 async function loadLink() {
   try { readCfg(JSON.parse(store("cfg") || "null")); } catch (e) {}
@@ -205,6 +236,11 @@ async function loadLink() {
   } catch (e) { /* sin panel: se usa lo último conocido */ }
   applyBg();
   // decidir qué tiene que sonar
+  if (source === "live") {
+    if (!liveAllowed()) { liveEnd(); showSource(); return; }   // se terminó el tiempo habilitado
+    if (urlFor("live") !== playingUrl && wantPlay) start();
+    showSource(); return;
+  }
   let want = source;
   if (cfg.mode === "backup") want = "forced";
   else if (source === "forced") want = "main";
@@ -217,9 +253,10 @@ async function loadLink() {
 }
 
 function showSource() {
-  if (source === "forced") $("now").textContent = "Programación especial: " + backupNow().name;
+  if (source === "live") $("now").textContent = "🔴 En vivo: " + cfg.live.name;
+  else if (source === "forced") $("now").textContent = "Programación especial: " + backupNow().name;
   else if (source === "auto") $("now").textContent = "Mientras volvemos, sonando: " + backupNow().name;
-  else if ($("now").textContent.startsWith("Programación") || $("now").textContent.startsWith("Mientras")) $("now").textContent = "";
+  else if (/^(Programación|Mientras|🔴)/.test($("now").textContent)) $("now").textContent = "";
 }
 
 // ---------- reproducción
@@ -239,7 +276,7 @@ function start() {
   audio.play().catch(() => { setStatus("Tocá ▶ para escuchar"); wantPlay = false; setUi(false); });
   setUi(true);
   showSource();
-  mediaSession(source === "main" ? "" : backupNow().name);
+  mediaSession(source === "main" ? "" : source === "live" ? "En vivo: " + cfg.live.name : backupNow().name);
 }
 function stop() {
   wantPlay = false;
@@ -249,6 +286,7 @@ function stop() {
 }
 function reconnect() {
   if (!wantPlay) return;
+  if (source === "live") { liveEnd(); return; }
   if (source === "main" && cfg.auto && hasBackup() && navigator.onLine) {
     fails++;
     if (fails >= 2) {                      // la radio no responde (¿se fue la luz?): pasar al respaldo
@@ -400,6 +438,8 @@ applyBg();
 loadLink();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { applyBg(); loadLink(); } });
 setInterval(() => { if (wantPlay) loadLink(); }, 120000);   // mientras suena, revisa el panel cada 2 minutos
+setInterval(liveProbe, 30000);                                // ¿empezó alguien a transmitir en vivo?
+$("play").addEventListener("click", () => setTimeout(liveProbe, 1500));
 // cuando suena el respaldo, cambia de radio a la hora programada
 setInterval(() => { if (wantPlay && source !== "main" && urlFor(source) !== playingUrl) start(); }, 30000);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
