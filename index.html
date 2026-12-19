@@ -17,25 +17,34 @@
                        radial-gradient(55% 70% at 90% 15%,var(--v),transparent 70%); }
   main { max-width:520px; margin:0 auto; padding:36px 18px 40px; }
   h1 { margin:0 0 4px; font-size:26px; }
+  h2 { margin:0 0 12px; font-size:18px; }
   .sub { color:var(--dim); margin:0 0 22px; font-size:14px; }
   .card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:20px; margin-bottom:16px; }
   label { display:block; font-size:13px; color:var(--dim); margin:0 0 6px; }
-  input[type=text], input[type=password], input[type=url] {
+  input[type=text], input[type=password], input[type=url], select {
     width:100%; padding:13px 14px; border-radius:10px; border:1px solid var(--line); background:#0e1220;
     color:var(--fg); font-size:16px; outline:none; }
-  input:focus { border-color:var(--t); }
+  input:focus, select:focus { border-color:var(--t); }
   .row { display:flex; gap:10px; margin-top:14px; flex-wrap:wrap; }
   button { flex:1; min-width:120px; padding:13px 14px; border:0; border-radius:10px; font-size:16px; font-weight:600;
            cursor:pointer; color:#0b0d16; background:linear-gradient(90deg,var(--g),var(--t)); }
   button.alt { background:#222a40; color:var(--fg); border:1px solid var(--line); }
+  button.warn { background:linear-gradient(90deg,#f59e0b,#ef4444); color:#fff; }
   button:disabled { opacity:.5; cursor:default; }
-  .check { display:flex; align-items:center; gap:8px; margin-top:12px; color:var(--dim); font-size:14px; }
+  .check { display:flex; align-items:flex-start; gap:8px; margin-top:14px; color:var(--dim); font-size:14px; line-height:1.4; }
+  .check input { margin-top:3px; }
   .msg { margin-top:14px; font-size:14px; min-height:20px; }
   .ok { color:var(--g); } .err { color:var(--red); }
   .current { font-family:ui-monospace,Consolas,monospace; font-size:13px; word-break:break-all; color:var(--g); }
-  .hidden { display:none; }
+  .now { font-size:16px; font-weight:600; }
+  .now.backup { color:var(--gold); } .now.main { color:var(--g); }
+  .hidden { display:none !important; }
   .help { color:var(--dim); font-size:13px; line-height:1.5; }
-  .help a { color:var(--t); }
+  .grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:6px; }
+  .cell { position:relative; aspect-ratio:3/4; border-radius:10px; overflow:hidden; background:#222 center/cover;
+          border:3px solid transparent; cursor:pointer; display:flex; align-items:flex-end; justify-content:center; }
+  .cell.sel { border-color:var(--gold); }
+  .cell span { width:100%; text-align:center; font-size:11px; padding:4px 2px; background:linear-gradient(transparent,rgba(0,0,0,.85)); }
   footer { text-align:center; color:var(--gold); font-family:Georgia,serif; font-style:italic; font-size:13px;
            letter-spacing:.05em; margin-top:26px; }
 </style>
@@ -44,7 +53,7 @@
 <div class="aurora"></div>
 <main>
   <h1>Panel de la radio</h1>
-  <p class="sub">Radio Ko'ē Pyahu · link de la app</p>
+  <p class="sub">Radio Ko'ē Pyahu · link, respaldo y fondo</p>
 
   <!-- Entrar -->
   <section id="login" class="card">
@@ -58,23 +67,65 @@
   <!-- Panel -->
   <section id="panel" class="hidden">
     <div class="card">
-      <label>Link que usan las apps ahora</label>
-      <div id="current" class="current">—</div>
+      <label>Ahora la gente escucha</label>
+      <div id="nowPlaying" class="now">—</div>
+      <div id="current" class="current" style="margin-top:6px">—</div>
     </div>
+
+    <!-- 1. Mi radio -->
     <div class="card">
-      <label for="link">Link nuevo de la radio</label>
+      <h2>🎙 Mi radio (AlemCast)</h2>
+      <label for="link">Link de mi radio</label>
       <input id="link" type="url" inputmode="url" placeholder="https://...">
       <div class="row">
         <button id="btnTest" class="alt">▶ Probar</button>
-        <button id="btnSave">Guardar</button>
+        <button id="btnSave">Guardar link</button>
       </div>
       <div id="msg" class="msg"></div>
-      <audio id="player" preload="none"></audio>
     </div>
+
+    <!-- 2. Cuando se va la luz -->
+    <div class="card">
+      <h2>⚡ Cuando se va la luz</h2>
+      <label for="bkSel">Radio de respaldo</label>
+      <select id="bkSel"></select>
+      <div id="bkOtherBox" class="hidden" style="margin-top:10px">
+        <label for="bkName">Nombre</label>
+        <input id="bkName" type="text" placeholder="Nombre de la radio">
+        <label for="bkUrl" style="margin-top:10px">Link (tiene que empezar con https://)</label>
+        <input id="bkUrl" type="url" inputmode="url" placeholder="https://...">
+      </div>
+      <div id="bkNote" class="help" style="margin-top:8px"></div>
+      <div class="check">
+        <input id="auto" type="checkbox" checked>
+        <label for="auto" style="margin:0">Automático: si mi radio se corta, la página pasa sola al respaldo
+          y vuelve a mi radio cuando vuelve la luz.</label>
+      </div>
+      <div class="row">
+        <button id="btnTestBk" class="alt">▶ Probar respaldo</button>
+        <button id="btnSaveBk">Guardar respaldo</button>
+      </div>
+      <div class="row">
+        <button id="btnGoBk" class="warn">⚡ Pasar al respaldo ahora</button>
+        <button id="btnGoMain">🎙 Volver a mi radio</button>
+      </div>
+      <div id="bkMsg" class="msg"></div>
+    </div>
+
+    <!-- 3. Fondo -->
+    <div class="card">
+      <h2>🖼 Fondo de pantalla</h2>
+      <div class="help">El fondo que elijas es el que ve la gente. Si alguien eligió su propio fondo en la radio, se le respeta.</div>
+      <div id="grid" class="grid"></div>
+      <div class="row"><button id="btnSaveBg">Guardar fondo</button></div>
+      <div id="bgMsg" class="msg"></div>
+    </div>
+
     <div class="card help">
-      Al guardar, cada app toma el link nuevo la próxima vez que se abre (puede tardar hasta 5 minutos).
-      Si la radio está sonando con la app abierta, cerrala y abrila de nuevo.
+      Los cambios llegan a la página de la radio en 1 o 2 minutos. La app de Android solo sigue el botón
+      «Pasar al respaldo ahora» (el cambio automático es de la página).
     </div>
+    <audio id="player" preload="none"></audio>
     <div class="row"><button id="btnLogout" class="alt">Salir</button></div>
   </section>
 
@@ -86,10 +137,22 @@ const OWNER = "alemguzman1993-design";
 const REPO = "koepyahu-app";
 const FILE = "radio.json";
 const API = `https://api.github.com/repos/${OWNER}/${REPO}/contents/${FILE}`;
+const BG_BASE = "radio/fondo_";
+const N_BG = 15;
+
+// Radios de respaldo (links seguros https, probados).
+const STATIONS = [
+  { id: "klassik", name: "Klassik Radio (Alemania)", url: "https://live.streams.klassikradio.de/klassikradio-deutschland/stream/mp3" },
+  { id: "vaticana", name: "Radio Vaticana (español)", url: "https://radio.vaticannews.va/stream-es" },
+  { id: "maria", name: "Radio María Paraguay", url: "https://dreamsiteradiocp2.com/proxy/rmparaguay2?mp=%2Fstream" },
+  { id: "samba", name: "Samba FM (Brasil)", url: "https://hts01.brascast.com:8428/stream" },
+  { id: "aler", name: "ALER Satelital", url: "https://aler.org:8445/alersat",
+    note: "ALER tiene un problema con su certificado: en algunos teléfonos no suena. Tocá «Probar respaldo» para ver." },
+  { id: "otra", name: "Otra radio (pegar link)", url: "" },
+];
 
 const $ = (id) => document.getElementById(id);
-let token = "";
-let sha = null;
+let token = "", sha = null, cfg = {}, bgChoice = "auto";
 
 function store(get, value) {
   try {
@@ -97,107 +160,189 @@ function store(get, value) {
     if (value) localStorage.setItem("panel_key", value); else localStorage.removeItem("panel_key");
   } catch (e) { return ""; }
 }
-
-function say(el, text, ok) {
-  el.textContent = text;
-  el.className = "msg " + (ok === true ? "ok" : ok === false ? "err" : "");
-}
-
+function say(el, text, ok) { el.textContent = text; el.className = "msg " + (ok === true ? "ok" : ok === false ? "err" : ""); }
 function headers() {
-  return { "Authorization": "Bearer " + token, "Accept": "application/vnd.github+json",
-           "X-GitHub-Api-Version": "2022-11-28" };
+  return { "Authorization": "Bearer " + token, "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
 }
+function b64encode(text) { const b = new TextEncoder().encode(text); let s = ""; b.forEach((x) => s += String.fromCharCode(x)); return btoa(s); }
+function b64decode(b64) { const s = atob(b64.replace(/\n/g, "")); return new TextDecoder().decode(Uint8Array.from(s, (c) => c.charCodeAt(0))); }
+const isUrl = (u) => /^https?:\/\/\S+$/i.test(u || "");
 
-function b64encode(text) {
-  const bytes = new TextEncoder().encode(text);
-  let bin = ""; bytes.forEach((b) => bin += String.fromCharCode(b));
-  return btoa(bin);
-}
-function b64decode(b64) {
-  const bin = atob(b64.replace(/\n/g, ""));
-  return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+// Completa los datos que falten (radio.json viejo solo tenía "link").
+function normalize(j) {
+  const c = Object.assign({}, j || {});
+  if (!c.main) c.main = (c.mode === "backup" ? "" : c.link) || "";
+  if (c.mode !== "backup") c.mode = "normal";
+  if (!c.backup) { c.backup = STATIONS[0].url; c.backup_name = STATIONS[0].name; }
+  if (c.auto === undefined) c.auto = true;
+  if (c.bg === undefined || c.bg === null) c.bg = "auto";
+  c.bg = String(c.bg);
+  return c;
 }
 
 async function load() {
   const r = await fetch(API + "?t=" + Date.now(), { headers: headers(), cache: "no-store" });
   if (r.status === 401 || r.status === 403) throw new Error("clave");
-  if (r.status === 404) { sha = null; return ""; }      // todavía no existe: se crea al guardar
+  if (r.status === 404) { sha = null; cfg = normalize({}); return cfg; }
   if (!r.ok) throw new Error("GitHub respondió " + r.status);
   const j = await r.json();
   sha = j.sha;
-  try { return (JSON.parse(b64decode(j.content)).link || "").trim(); } catch (e) { return ""; }
+  let data = {};
+  try { data = JSON.parse(b64decode(j.content)); } catch (e) {}
+  cfg = normalize(data);
+  return cfg;
 }
 
+// Guarda cambios: siempre relee lo último, aplica el cambio y escribe.
+async function commit(change, message) {
+  await load();
+  const next = normalize(Object.assign({}, cfg, change));
+  next.link = next.mode === "backup" ? next.backup : next.main;   // "link" es lo que lee la app de Android
+  next.updated = new Date().toISOString();
+  const body = { message: "Panel: " + message, content: b64encode(JSON.stringify(next, null, 2) + "\n") };
+  if (sha) body.sha = sha;
+  const r = await fetch(API, { method: "PUT", headers: { ...headers(), "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error("GitHub respondió " + r.status);
+  sha = (await r.json()).content.sha;
+  cfg = next;
+  render();
+}
+
+function stationFor(url) { return STATIONS.find((s) => s.url && s.url === url); }
+
+function render() {
+  $("current").textContent = cfg.link || cfg.main || "(todavía no hay link guardado)";
+  const bk = cfg.mode === "backup";
+  $("nowPlaying").textContent = bk ? "⚡ Respaldo: " + (cfg.backup_name || "otra radio") : "🎙 Mi radio" + (cfg.auto ? " (con respaldo automático)" : "");
+  $("nowPlaying").className = "now " + (bk ? "backup" : "main");
+  $("link").value = cfg.main || "";
+  const st = stationFor(cfg.backup);
+  $("bkSel").value = st ? st.id : "otra";
+  if (!st) { $("bkName").value = cfg.backup_name || ""; $("bkUrl").value = cfg.backup || ""; }
+  $("auto").checked = cfg.auto !== false;
+  bgChoice = cfg.bg || "auto";
+  onSel();
+  drawGrid();
+}
+
+function chosenBackup() {
+  const id = $("bkSel").value;
+  if (id !== "otra") { const s = STATIONS.find((x) => x.id === id); return { url: s.url, name: s.name }; }
+  return { url: $("bkUrl").value.trim(), name: $("bkName").value.trim() || "Otra radio" };
+}
+
+function onSel() {
+  const s = STATIONS.find((x) => x.id === $("bkSel").value);
+  $("bkOtherBox").classList.toggle("hidden", $("bkSel").value !== "otra");
+  $("bkNote").textContent = (s && s.note) || "";
+}
+
+// ---------- probar un link (uno a la vez)
+let testing = null;
+function stopTest() {
+  const p = $("player"); p.pause(); p.removeAttribute("src"); p.load();
+  if (testing) $(testing.btn).textContent = testing.label;
+  testing = null;
+}
+function test(url, btn, label, msgEl) {
+  if (testing && testing.btn === btn) { stopTest(); return; }
+  stopTest();
+  if (!isUrl(url)) { say(msgEl, "Escribí un link para probar.", false); return; }
+  if (location.protocol === "https:" && /^http:\/\//i.test(url)) {
+    say(msgEl, "Ese link empieza con http:// (sin s): los teléfonos no lo dejan sonar en una página segura. Buscá el link https://", false); return; }
+  const p = $("player");
+  testing = { btn, label, msgEl };
+  say(msgEl, "Conectando...");
+  p.src = url;
+  p.play().then(() => { $(btn).textContent = "■ Parar"; say(msgEl, "✔ Suena: el link funciona.", true); })
+          .catch(() => { stopTest(); say(msgEl, "No suena. Revisá el link.", false); });
+}
+$("player").addEventListener("error", () => {
+  if (testing) { const m = testing.msgEl; stopTest(); say(m, "No suena. Revisá el link.", false); }
+});
+
+// ---------- fondos
+function drawGrid() {
+  const grid = $("grid"); grid.innerHTML = "";
+  const items = [["auto", "Automático (cada semana)", ""], ["0", "Sin fondo", ""]];
+  for (let i = 1; i <= N_BG; i++) items.push([String(i), "Fondo " + i, `${BG_BASE}${String(i).padStart(2, "0")}.jpg`]);
+  for (const [val, label, img] of items) {
+    const c = document.createElement("div");
+    c.className = "cell" + (val === bgChoice ? " sel" : "");
+    if (img) c.style.backgroundImage = `url(${img})`;
+    else c.style.background = val === "auto" ? "linear-gradient(135deg,#34d399,#22d3ee,#a78bfa)" : "#12141a";
+    c.innerHTML = `<span>${label}</span>`;
+    c.onclick = () => { bgChoice = val; drawGrid(); };
+    grid.appendChild(c);
+  }
+}
+
+// ---------- acciones
+async function run(btn, msgEl, work, okText) {
+  $(btn).disabled = true; say(msgEl, "Guardando...");
+  try { await work(); say(msgEl, okText, true); }
+  catch (e) { say(msgEl, "No se pudo guardar: " + e.message, false); }
+  finally { $(btn).disabled = false; }
+}
+
+$("btnSave").onclick = () => {
+  const link = $("link").value.trim();
+  if (!isUrl(link)) { say($("msg"), "El link tiene que empezar con http:// o https:// y no tener espacios.", false); return; }
+  run("btnSave", $("msg"), () => commit({ main: link }, "cambiar link de la radio"),
+      "✔ Guardado. La radio lo toma en 1 o 2 minutos.");
+};
+$("btnTest").onclick = () => test($("link").value.trim(), "btnTest", "▶ Probar", $("msg"));
+
+function validBackup() {
+  const b = chosenBackup();
+  if (!/^https:\/\/\S+$/i.test(b.url)) { say($("bkMsg"), "El link del respaldo tiene que empezar con https://", false); return null; }
+  return b;
+}
+$("btnSaveBk").onclick = () => {
+  const b = validBackup(); if (!b) return;
+  run("btnSaveBk", $("bkMsg"), () => commit({ backup: b.url, backup_name: b.name, auto: $("auto").checked }, "radio de respaldo"),
+      "✔ Respaldo guardado: " + b.name + ".");
+};
+$("btnTestBk").onclick = () => { const b = chosenBackup(); test(b.url, "btnTestBk", "▶ Probar respaldo", $("bkMsg")); };
+$("btnGoBk").onclick = () => {
+  const b = validBackup(); if (!b) return;
+  run("btnGoBk", $("bkMsg"), () => commit({ mode: "backup", backup: b.url, backup_name: b.name, auto: $("auto").checked }, "pasar al respaldo"),
+      "⚡ Listo: la gente escucha " + b.name + " (en 1 o 2 minutos).");
+};
+$("btnGoMain").onclick = () => run("btnGoMain", $("bkMsg"), () => commit({ mode: "normal", auto: $("auto").checked }, "volver a mi radio"),
+      "🎙 Listo: la gente vuelve a escuchar tu radio (en 1 o 2 minutos).");
+$("bkSel").onchange = onSel;
+$("btnSaveBg").onclick = () => run("btnSaveBg", $("bgMsg"), () => commit({ bg: bgChoice }, "fondo de pantalla"),
+      "✔ Fondo guardado.");
+
+// ---------- entrar / salir
 async function enter(key, remember) {
   token = key.trim();
   if (!token) { say($("loginMsg"), "Escribí la clave.", false); return; }
   $("btnLogin").disabled = true;
   say($("loginMsg"), "Entrando...");
   try {
-    const link = await load();
-    // comprobar que la clave puede escribir en el repositorio
+    await load();
     const rr = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}`, { headers: headers() });
     const repo = rr.ok ? await rr.json() : null;
     if (!repo || !(repo.permissions && repo.permissions.push)) throw new Error("permiso");
     if (remember) store(false, token);
-    $("current").textContent = link || "(todavía no hay link guardado)";
-    $("link").value = link;
+    render();
     $("login").classList.add("hidden");
     $("panel").classList.remove("hidden");
     say($("loginMsg"), "");
   } catch (e) {
-    token = "";
-    store(false, "");
+    token = ""; store(false, "");
     say($("loginMsg"), e.message === "clave" ? "Clave incorrecta o vencida."
       : e.message === "permiso" ? "La clave no tiene permiso para cambiar koepyahu-app (Contents: Read and write)."
       : "No se pudo entrar: " + e.message, false);
-  } finally {
-    $("btnLogin").disabled = false;
-  }
+  } finally { $("btnLogin").disabled = false; }
 }
 
-async function save() {
-  const link = $("link").value.trim();
-  if (!/^https?:\/\/\S+$/i.test(link)) { say($("msg"), "El link tiene que empezar con http:// o https:// y no tener espacios.", false); return; }
-  $("btnSave").disabled = true;
-  say($("msg"), "Guardando...");
-  try {
-    await load();   // sha actualizado por si se cambió desde otro lado
-    const body = { message: "Panel: cambiar link de la radio",
-                   content: b64encode(JSON.stringify({ link }, null, 2) + "\n") };
-    if (sha) body.sha = sha;
-    const r = await fetch(API, { method: "PUT", headers: { ...headers(), "Content-Type": "application/json" },
-                                 body: JSON.stringify(body) });
-    if (!r.ok) throw new Error("GitHub respondió " + r.status);
-    sha = (await r.json()).content.sha;
-    $("current").textContent = link;
-    say($("msg"), "✔ Guardado. Las apps lo toman al abrirse (hasta 5 minutos).", true);
-  } catch (e) {
-    say($("msg"), "No se pudo guardar: " + e.message, false);
-  } finally {
-    $("btnSave").disabled = false;
-  }
-}
-
-function test() {
-  const p = $("player");
-  const link = $("link").value.trim();
-  if (!p.paused) { p.pause(); p.removeAttribute("src"); p.load(); $("btnTest").textContent = "▶ Probar"; return; }
-  if (!/^https?:\/\//i.test(link)) { say($("msg"), "Escribí un link para probar.", false); return; }
-  say($("msg"), "Conectando...");
-  p.src = link;
-  p.play().then(() => { $("btnTest").textContent = "■ Parar"; say($("msg"), "✔ Suena: el link funciona.", true); })
-          .catch(() => say($("msg"), "No suena. Revisá que AlemCast esté transmitiendo y el link esté bien.", false));
-}
-
+for (const s of STATIONS) { const o = document.createElement("option"); o.value = s.id; o.textContent = s.name; $("bkSel").appendChild(o); }
 $("btnLogin").onclick = () => enter($("key").value, $("remember").checked);
 $("key").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btnLogin").click(); });
-$("btnSave").onclick = save;
-$("btnTest").onclick = test;
-$("player").addEventListener("error", () => { if ($("player").getAttribute("src")) { $("btnTest").textContent = "▶ Probar";
-  say($("msg"), "No suena. Revisá que AlemCast esté transmitiendo y el link esté bien.", false); } });
 $("btnLogout").onclick = () => { store(false, ""); token = ""; location.reload(); };
-
 const saved = store(true);
 if (saved) enter(saved, true);
 </script>
