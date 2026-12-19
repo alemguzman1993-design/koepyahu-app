@@ -6,6 +6,21 @@
   "backup_name": "Klassik Radio (Alemania)",
   "auto": true,
   "bg": "1",
-  "updated": "2026-12-19T19:31:41.619Z",
-  "schedule": []
+  "updated": "2026-12-19T19:33:24.395Z",
+  "schedule": [
+    {
+      "name": "Radio María Paraguay",
+      "url": "https://dreamsiteradiocp2.com/proxy/rmparaguay2?mp=%2Fstream",
+      "days": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": "17:30",
+      "end": "22:00"
+    }
+  ]
 }
