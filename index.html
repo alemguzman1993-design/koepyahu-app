@@ -40,6 +40,15 @@
   .now.backup { color:var(--gold); } .now.main { color:var(--g); }
   .hidden { display:none !important; }
   .help { color:var(--dim); font-size:13px; line-height:1.5; }
+  .prog { border:1px solid var(--line); border-radius:12px; padding:12px; margin-top:12px; }
+  .days { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
+  .days { flex-wrap:nowrap; gap:4px; }
+  .days label { flex:1; display:flex; align-items:center; justify-content:center; min-width:0; padding:8px 0; margin:0; font-size:14px;
+    border:1px solid var(--line); border-radius:10px; cursor:pointer; font-weight:600; }
+  .days input { display:none; }
+  .days label.on { background:var(--t); color:#06251c; border-color:var(--t); }
+  .hours { display:flex; gap:10px; align-items:center; margin-top:10px; flex-wrap:wrap; }
+  .hours input[type=time] { background:#0b0d12; color:inherit; border:1px solid var(--line); border-radius:10px; padding:10px; font-size:16px; }
   .grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:6px; }
   .cell { position:relative; aspect-ratio:3/4; border-radius:10px; overflow:hidden; background:#222 center/cover;
           border:3px solid transparent; cursor:pointer; display:flex; align-items:flex-end; justify-content:center; }
@@ -112,6 +121,19 @@
       <div id="bkMsg" class="msg"></div>
     </div>
 
+    <!-- 2b. Programación del respaldo -->
+    <div class="card">
+      <h2>🗓 Programación cuando no hay luz</h2>
+      <div class="help">Elegí qué radio suena en ciertos días y horas (hora de Paraguay). Fuera de esos horarios suena
+        la radio de respaldo de arriba. Solo cuenta mientras suena el respaldo; con luz suena tu radio.</div>
+      <div id="progList"></div>
+      <div class="row">
+        <button id="btnAddProg" class="alt">＋ Agregar horario</button>
+        <button id="btnSaveProg">Guardar programación</button>
+      </div>
+      <div id="progMsg" class="msg"></div>
+    </div>
+
     <!-- 3. Fondo -->
     <div class="card">
       <h2>🖼 Fondo de pantalla</h2>
@@ -123,7 +145,7 @@
 
     <div class="card help">
       Los cambios llegan a la página de la radio en 1 o 2 minutos. La app de Android solo sigue el botón
-      «Pasar al respaldo ahora» (el cambio automático es de la página).
+      «Pasar al respaldo ahora» (el cambio automático y la programación son de la página).
     </div>
     <audio id="player" preload="none"></audio>
     <div class="row"><button id="btnLogout" class="alt">Salir</button></div>
@@ -177,6 +199,7 @@ function normalize(j) {
   if (c.auto === undefined) c.auto = true;
   if (c.bg === undefined || c.bg === null) c.bg = "auto";
   c.bg = String(c.bg);
+  if (!Array.isArray(c.schedule)) c.schedule = [];
   return c;
 }
 
@@ -221,6 +244,8 @@ function render() {
   if (!st) { $("bkName").value = cfg.backup_name || ""; $("bkUrl").value = cfg.backup || ""; }
   $("auto").checked = cfg.auto !== false;
   bgChoice = cfg.bg || "auto";
+  prog = cfg.schedule.map((e) => Object.assign({}, e, { days: e.days.slice() }));
+  drawProg();
   onSel();
   drawGrid();
 }
@@ -251,15 +276,73 @@ function test(url, btn, label, msgEl) {
   if (location.protocol === "https:" && /^http:\/\//i.test(url)) {
     say(msgEl, "Ese link empieza con http:// (sin s): los teléfonos no lo dejan sonar en una página segura. Buscá el link https://", false); return; }
   const p = $("player");
-  testing = { btn, label, msgEl };
+  const t = testing = { btn, label, msgEl, url };
   say(msgEl, "Conectando...");
   p.src = url;
-  p.play().then(() => { $(btn).textContent = "■ Parar"; say(msgEl, "✔ Suena: el link funciona.", true); })
-          .catch(() => { stopTest(); say(msgEl, "No suena. Revisá el link.", false); });
+  p.play().then(() => { if (testing !== t) return; $(btn).textContent = "■ Parar"; say(msgEl, "✔ Suena: el link funciona.", true); })
+          .catch((e) => { if (testing !== t || (e && e.name === "AbortError")) return; failTest(t); });
 }
+function failTest(t) { stopTest(); say(t.msgEl, "No suena. Revisá el link (o esa radio está cortada ahora; probá de nuevo).", false); }
+// Solo cuenta el error del link que se está probando (no los de una prueba anterior ya parada).
 $("player").addEventListener("error", () => {
-  if (testing) { const m = testing.msgEl; stopTest(); say(m, "No suena. Revisá el link.", false); }
+  const p = $("player");
+  if (testing && p.getAttribute("src") === testing.url) failTest(testing);
 });
+
+// ---------- programación (días: 0=domingo ... 6=sábado)
+const DAYS = [[1, "Lu"], [2, "Ma"], [3, "Mi"], [4, "Ju"], [5, "Vi"], [6, "Sá"], [0, "Do"]];
+let prog = [];
+const esc = (t) => String(t || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function drawProg() {
+  const box = $("progList"); box.innerHTML = "";
+  if (!prog.length) { box.innerHTML = '<div class="help" style="margin-top:10px">Todavía no hay horarios. Tocá «＋ Agregar horario».</div>'; return; }
+  prog.forEach((e, i) => {
+    const d = document.createElement("div"); d.className = "prog";
+    const st = stationFor(e.url);
+    const opts = STATIONS.map((s) => `<option value="${s.id}"${(st ? st.id : "otra") === s.id ? " selected" : ""}>${esc(s.name)}</option>`).join("");
+    d.innerHTML = `<label>Radio</label><select data-k="sel">${opts}</select>
+      <div data-k="other" class="${st ? "hidden" : ""}" style="margin-top:8px">
+        <input data-k="name" type="text" placeholder="Nombre de la radio" value="${esc(st ? "" : e.name)}">
+        <input data-k="url" type="url" inputmode="url" placeholder="https://..." value="${esc(st ? "" : e.url)}" style="margin-top:8px"></div>
+      <div class="days">${DAYS.map(([n, t]) => `<label class="${e.days.includes(n) ? "on" : ""}"><input type="checkbox" data-day="${n}"${e.days.includes(n) ? " checked" : ""}>${t}</label>`).join("")}</div>
+      <div class="hours">De <input data-k="start" type="time" value="${esc(e.start)}"> a <input data-k="end" type="time" value="${esc(e.end)}"></div>
+      <div class="row"><button class="alt" data-k="test">▶ Probar</button><button class="warn" data-k="del">🗑 Quitar</button></div>`;
+    const q = (k) => d.querySelector(`[data-k="${k}"]`);
+    const sync = () => {
+      const id = q("sel").value; q("other").classList.toggle("hidden", id !== "otra");
+      if (id !== "otra") { const s = STATIONS.find((x) => x.id === id); e.url = s.url; e.name = s.name; }
+      else { e.url = q("url").value.trim(); e.name = q("name").value.trim() || "Otra radio"; }
+      e.start = q("start").value; e.end = q("end").value;
+    };
+    q("sel").onchange = () => { if (q("sel").value === "otra") { q("url").value = ""; q("name").value = ""; } sync(); };
+    for (const k of ["name", "url", "start", "end"]) q(k).oninput = sync;
+    d.querySelectorAll("[data-day]").forEach((c) => c.onchange = () => {
+      const n = +c.dataset.day; c.parentNode.classList.toggle("on", c.checked);
+      e.days = c.checked ? [...new Set([...e.days, n])] : e.days.filter((x) => x !== n);
+    });
+    q("test").id = "progTest" + i;
+    q("test").onclick = () => { sync(); test(e.url, "progTest" + i, "▶ Probar", $("progMsg")); };
+    q("del").onclick = () => { stopTest(); prog.splice(i, 1); drawProg(); };
+    box.appendChild(d);
+  });
+}
+$("btnAddProg").onclick = () => {
+  const s = STATIONS.find((x) => x.id === "maria");
+  stopTest(); prog.push({ name: s.name, url: s.url, days: [1, 2, 3, 4, 5], start: "17:30", end: "22:00" }); drawProg();
+};
+$("btnSaveProg").onclick = () => {
+  for (const [i, e] of prog.entries()) {
+    const n = "Horario " + (i + 1) + ": ";
+    if (!/^https:\/\/\S+$/i.test(e.url || "")) { say($("progMsg"), n + "el link tiene que empezar con https://", false); return; }
+    if (!e.days.length) { say($("progMsg"), n + "marcá al menos un día.", false); return; }
+    if (!/^\d\d:\d\d$/.test(e.start || "") || !/^\d\d:\d\d$/.test(e.end || "")) { say($("progMsg"), n + "poné la hora de inicio y de fin.", false); return; }
+    if (e.start === e.end) { say($("progMsg"), n + "la hora de inicio y de fin no pueden ser iguales.", false); return; }
+  }
+  const list = prog.map((e) => ({ name: e.name, url: e.url, days: e.days.slice().sort(), start: e.start, end: e.end }));
+  stopTest();
+  run("btnSaveProg", $("progMsg"), () => commit({ schedule: list }, "programación del respaldo"),
+      list.length ? "✔ Programación guardada (" + list.length + (list.length === 1 ? " horario)." : " horarios).") : "✔ Programación borrada.");
+};
 
 // ---------- fondos
 function drawGrid() {
