@@ -21,7 +21,8 @@
   html, body { margin:0; height:100%; background:var(--bg); color:var(--fg);
                font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; overflow:hidden; }
   #bg { position:fixed; inset:0; background:center/cover no-repeat; transition:opacity .8s; }
-  #shade { position:fixed; inset:0; background:linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,.55) 55%,rgba(0,0,0,.8)); }
+  #shade { position:fixed; inset:0; background:linear-gradient(180deg,rgba(0,0,0,.42) 0%,rgba(0,0,0,.08) 28%,
+            rgba(0,0,0,.05) 55%,rgba(0,0,0,.6) 100%); }
   main { position:relative; height:100%; display:flex; flex-direction:column; align-items:center;
          justify-content:space-between; padding:calc(env(safe-area-inset-top) + 28px) 22px calc(env(safe-area-inset-bottom) + 16px); }
   .top { text-align:center; }
@@ -31,7 +32,7 @@
   .center { display:flex; flex-direction:column; align-items:center; gap:22px; width:100%; }
   #logo { width:min(64vw,280px); height:min(64vw,280px); border-radius:50%; filter:drop-shadow(0 10px 30px rgba(0,0,0,.6)); }
   #logo.spin { animation:spin 14s linear infinite; }
-  #logo.spin.paused { animation-play-state:paused; }
+  #logo.spin.paused { animation-duration:40s; }
   @keyframes spin { to { transform:rotate(360deg); } }
   #now { min-height:22px; font-size:16px; text-align:center; max-width:90vw; text-shadow:0 1px 8px #000; }
   #play { width:84px; height:84px; border-radius:50%; border:0; cursor:pointer; background:#fff; color:#111;
@@ -49,6 +50,29 @@
   .copy { font-size:13px; color:#fff; font-weight:600; text-shadow:0 1px 6px #000; }
   .credit { font-family:Georgia,serif; font-style:italic; color:var(--gold); font-size:12.5px;
             letter-spacing:.06em; text-shadow:0 1px 6px #000; }
+  .parish { margin-top:8px; text-align:center; line-height:1.25; text-shadow:0 1px 10px #000,0 0 2px #000; }
+  .parish .p1 { font-family:Georgia,"Times New Roman",serif; font-style:italic; font-size:17px; color:#fff; }
+  .parish .p2 { font-size:12.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--gold); margin-top:3px; }
+  .parish .p3 { font-size:12px; letter-spacing:.06em; color:#f1e6c8; margin-top:2px; }
+  .parish .p3::before, .parish .p3::after { content:"✦"; color:var(--gold); font-size:9px; margin:0 7px; vertical-align:2px; }
+  #status { display:inline-block; padding:3px 12px; border-radius:999px; background:rgba(0,0,0,.35);
+            backdrop-filter:blur(4px); }
+  /* presentación (igual que al abrir la app de Android) */
+  #splash { position:fixed; inset:0; z-index:9; background:#000; display:flex; flex-direction:column;
+            align-items:center; justify-content:center; transition:opacity .6s; }
+  #splash.gone { opacity:0; pointer-events:none; }
+  #splash img { width:min(62vw,250px); height:min(62vw,250px); border-radius:50%;
+                animation:intro 1.8s cubic-bezier(.12,.75,.3,1) both; }
+  @keyframes intro { from { transform:rotate(0) scale(.4); opacity:0; } to { transform:rotate(720deg) scale(1); opacity:1; } }
+  #splash .s1 { margin-top:26px; font-family:Georgia,serif; font-style:italic; font-size:18px; color:#fff;
+                opacity:0; animation:fade .8s .9s forwards; }
+  #splash .s2 { margin-top:4px; font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--gold);
+                opacity:0; animation:fade .8s 1.1s forwards; }
+  #splash .s3 { position:absolute; bottom:72px; font-weight:700; font-size:18px; color:#fff; opacity:0;
+                animation:fade .8s .9s forwards; }
+  #splash .s4 { position:absolute; bottom:42px; font-family:Georgia,serif; font-style:italic; color:var(--gold);
+                letter-spacing:.08em; font-size:13px; opacity:0; animation:fade .9s 1.4s forwards; }
+  @keyframes fade { to { opacity:1; } }
   /* galería de fondos */
   #gallery { position:fixed; inset:0; background:rgba(10,11,15,.96); z-index:5; overflow:auto;
              padding:calc(env(safe-area-inset-top) + 18px) 14px 24px; }
@@ -64,10 +88,22 @@
 </style>
 </head>
 <body>
+<div id="splash" aria-hidden="true">
+  <img src="logo.png" alt="">
+  <div class="s1">Parroquia San Vicente de Paúl</div>
+  <div class="s2">Diócesis de Benjamín Aceval · Chaco paraguayo</div>
+  <div class="s3">© Radio Ko'ē Pyahu</div>
+  <div class="s4">✦ Creado por Marcos Núñez ✦</div>
+</div>
 <div id="bg"></div><div id="shade"></div>
 <main>
   <div class="top">
     <h1>Radio Ko'ē Pyahu</h1>
+    <div class="parish">
+      <div class="p1">Parroquia San Vicente de Paúl</div>
+      <div class="p2">Diócesis de Benjamín Aceval</div>
+      <div class="p3">Chaco paraguayo</div>
+    </div>
     <div id="status" class="status">Tocá ▶ para escuchar</div>
   </div>
   <div class="center">
@@ -80,7 +116,7 @@
     <div class="vol">
       <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3z"/></svg>
       <input id="vol" type="range" min="0" max="1" step="0.01" value="1" aria-label="Volumen">
-      <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.970v8.05A4.5 4.5 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06a9 9 0 0 0 0-17.54z"/></svg>
+      <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05A4.5 4.5 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06a9 9 0 0 0 0-17.54z"/></svg>
     </div>
   </div>
   <div class="bottom">
@@ -350,6 +386,16 @@ $("btnShare").onclick = async () => {
 };
 
 // ---------- inicio
+// presentación: una vez por visita, como al abrir la app de Android
+(function () {
+  const sp = $("splash");
+  let seen = false;
+  try { seen = sessionStorage.getItem("intro") === "1"; sessionStorage.setItem("intro", "1"); } catch (e) {}
+  if (seen || matchMedia("(prefers-reduced-motion: reduce)").matches) { sp.remove(); return; }
+  const close = () => { sp.classList.add("gone"); setTimeout(() => sp.remove(), 700); };
+  setTimeout(close, 2600);
+  sp.addEventListener("click", close);
+})();
 applyBg();
 loadLink();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { applyBg(); loadLink(); } });
