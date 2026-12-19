@@ -1,3 +1,10 @@
 {
-  "link": "https://desktop-amrl4hj.tail68e87c.ts.net/live.mp3"
+  "link": "https://live.streams.klassikradio.de/klassikradio-deutschland/stream/mp3",
+  "main": "https://desktop-amrl4hj.tail68e87c.ts.net/live.mp3",
+  "mode": "backup",
+  "backup": "https://live.streams.klassikradio.de/klassikradio-deutschland/stream/mp3",
+  "backup_name": "Klassik Radio (Alemania)",
+  "auto": true,
+  "bg": "auto",
+  "updated": "2026-12-19T18:32:33.093Z"
 }
