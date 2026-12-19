@@ -111,25 +111,55 @@ const PANEL = "../radio.json";          // el mismo archivo que maneja tu panel
 const N_BG = 15;
 const $ = (id) => document.getElementById(id);
 const audio = $("audio");
-let link = DEFAULT_LINK, wantPlay = false, retry = 0, retryTimer = null, deferredInstall = null;
+let wantPlay = false, retry = 0, retryTimer = null, deferredInstall = null;
 
 function store(k, v) {
   try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; }
 }
 
-// ---------- link de la radio (panel)
+// ---------- configuración del panel (link, respaldo, fondo)
+// source: "main" = la radio · "forced" = respaldo puesto desde el panel · "auto" = respaldo porque la radio se cortó
+const cfg = { main: DEFAULT_LINK, backup: "", backupName: "", mode: "normal", auto: true, bg: "auto" };
+let source = "main", playingUrl = "", fails = 0, probeTimer = null, probing = false;
+
+function readCfg(j) {
+  if (!j || typeof j !== "object") return;
+  const ok = (u) => typeof u === "string" && /^https?:\/\//i.test(u.trim());
+  const m = ok(j.main) ? j.main : (j.mode !== "backup" && ok(j.link) ? j.link : ok(j.stream_url) ? j.stream_url : "");
+  if (m) cfg.main = m.trim();
+  cfg.backup = ok(j.backup) ? j.backup.trim() : "";
+  cfg.backupName = (j.backup_name || "otra radio").trim();
+  cfg.mode = j.mode === "backup" && cfg.backup ? "backup" : "normal";
+  cfg.auto = j.auto !== false;
+  cfg.bg = j.bg === undefined || j.bg === null ? "auto" : String(j.bg);
+}
+function urlFor(src) { return src === "main" ? cfg.main : cfg.backup; }
+
 async function loadLink() {
-  const cached = store("link");
-  if (cached) link = cached;
+  try { readCfg(JSON.parse(store("cfg") || "null")); } catch (e) {}
+  const old = store("link"); if (old && !store("cfg")) cfg.main = old;     // dato de la versión anterior
   try {
     const r = await fetch(PANEL + "?t=" + Math.floor(Date.now() / 60000), { cache: "no-store" });
     const j = await r.json();
-    const l = (j.link || j.stream_url || "").trim();
-    if (/^https?:\/\//i.test(l) && l !== link) {
-      link = l; store("link", l);
-      if (wantPlay) start();               // cambió mientras sonaba: reconectar
-    }
-  } catch (e) { /* sin panel: se usa el último link conocido */ }
+    readCfg(j); store("cfg", JSON.stringify(j));
+  } catch (e) { /* sin panel: se usa lo último conocido */ }
+  applyBg();
+  // decidir qué tiene que sonar
+  let want = source;
+  if (cfg.mode === "backup") want = "forced";
+  else if (source === "forced") want = "main";
+  if (want === "auto" && !cfg.backup) want = "main";
+  const changed = want !== source || urlFor(want) !== playingUrl;
+  source = want;
+  if (source === "auto") scheduleProbe(); else stopProbe();
+  if (wantPlay && changed) start();
+  showSource();
+}
+
+function showSource() {
+  if (source === "forced") $("now").textContent = "Programación especial: " + cfg.backupName;
+  else if (source === "auto") $("now").textContent = "Mientras volvemos, sonando: " + cfg.backupName;
+  else if ($("now").textContent.startsWith("Programación") || $("now").textContent.startsWith("Mientras")) $("now").textContent = "";
 }
 
 // ---------- reproducción
@@ -144,26 +174,58 @@ function start() {
   clearTimeout(retryTimer);
   wantPlay = true;
   setStatus("Conectando...");
-  audio.src = link + (link.includes("?") ? "&" : "?") + "r=" + Date.now();  // siempre en vivo, sin caché
+  playingUrl = urlFor(source);
+  audio.src = playingUrl + (playingUrl.includes("?") ? "&" : "?") + "r=" + Date.now();  // siempre en vivo, sin caché
   audio.play().catch(() => { setStatus("Tocá ▶ para escuchar"); wantPlay = false; setUi(false); });
   setUi(true);
-  mediaSession();
+  showSource();
+  mediaSession(source === "main" ? "" : cfg.backupName);
 }
 function stop() {
   wantPlay = false;
-  clearTimeout(retryTimer);
+  clearTimeout(retryTimer); stopProbe();
   audio.pause(); audio.removeAttribute("src"); audio.load();
   setUi(false); setStatus("Pausado"); $("now").textContent = "";
 }
 function reconnect() {
   if (!wantPlay) return;
+  if (source === "main" && cfg.auto && cfg.backup && navigator.onLine) {
+    fails++;
+    if (fails >= 2) {                      // la radio no responde (¿se fue la luz?): pasar al respaldo
+      fails = 0; retry = 0; source = "auto";
+      scheduleProbe(); start(); return;
+    }
+  }
   retry++;
   const wait = Math.min(15000, 2000 * retry);
   setStatus(navigator.onLine ? "Reconectando..." : "Sin Internet: esperando señal...");
   clearTimeout(retryTimer);
   retryTimer = setTimeout(async () => { await loadLink(); if (wantPlay) start(); }, wait);
 }
-audio.addEventListener("playing", () => { retry = 0; setStatus("EN VIVO", true); setUi(true); });
+
+// Mientras suena el respaldo automático, cada minuto se prueba en silencio si la radio volvió.
+function stopProbe() { clearInterval(probeTimer); probeTimer = null; }
+function scheduleProbe() { if (!probeTimer) probeTimer = setInterval(probeMain, 60000); }
+function probeMain() {
+  if (source !== "auto" || probing || !wantPlay) return;
+  probing = true;
+  const t = new Audio();
+  t.muted = true; t.preload = "auto";
+  let done = false;
+  const finish = (ok) => {
+    if (done) return; done = true; probing = false;
+    t.pause(); t.removeAttribute("src"); t.load();
+    if (ok && source === "auto" && wantPlay) { source = "main"; fails = 0; stopProbe(); start(); }
+  };
+  t.addEventListener("canplay", () => finish(true));
+  t.addEventListener("playing", () => finish(true));
+  t.addEventListener("error", () => finish(false));
+  setTimeout(() => finish(false), 12000);
+  t.src = cfg.main + (cfg.main.includes("?") ? "&" : "?") + "probe=" + Date.now();
+  t.play().catch(() => {});
+}
+
+audio.addEventListener("playing", () => { retry = 0; if (source === "main") fails = 0; setStatus("EN VIVO", true); setUi(true); });
 audio.addEventListener("waiting", () => wantPlay && setStatus("Cargando..."));
 audio.addEventListener("error", reconnect);
 audio.addEventListener("ended", reconnect);
@@ -185,9 +247,9 @@ function mediaSession(title) {
 
 // ---------- canción que suena (si el servidor lo informa)
 async function nowPlaying() {
-  if (!wantPlay) return;
+  if (!wantPlay || source !== "main") return;
   try {
-    const u = new URL(link);
+    const u = new URL(cfg.main);
     const r = await fetch(u.origin + "/status-json.xsl", { cache: "no-store" });
     let src = (await r.json()).icestats.source;
     if (Array.isArray(src)) src = src.find((s) => (s.listenurl || "").includes(u.pathname)) || src[0];
@@ -207,14 +269,16 @@ function weeklyBg() {
 }
 const bgUrl = (n) => `fondo_${String(n).padStart(2, "0")}.jpg`;
 function applyBg() {
-  const choice = store("bg") || "auto";
+  const choice = store("bg") || cfg.bg || "auto";   // lo que eligió la persona, si no lo que eligió la radio
   const n = choice === "auto" ? weeklyBg() : +choice;
   $("bg").style.backgroundImage = n > 0 ? `url(${bgUrl(n)})` : "none";
 }
 function openGallery() {
-  const choice = store("bg") || "auto";
+  const choice = store("bg") || "";
   const grid = $("grid"); grid.innerHTML = "";
-  const items = [["auto", "Automático · cambia cada semana", bgUrl(weeklyBg())], ["0", "Sin fondo", ""]];
+  const radioBg = cfg.bg === "auto" ? weeklyBg() : +cfg.bg;
+  const items = [["", "El de la radio", radioBg > 0 ? bgUrl(radioBg) : ""],
+                 ["auto", "Automático · cambia cada semana", bgUrl(weeklyBg())], ["0", "Sin fondo", ""]];
   for (let i = 1; i <= N_BG; i++) items.push([String(i), `Fondo ${i}`, bgUrl(i)]);
   for (const [val, label, img] of items) {
     const c = document.createElement("div");
@@ -249,17 +313,23 @@ $("closeTip").onclick = () => $("iosTip").classList.add("hidden");
 window.addEventListener("appinstalled", () => $("btnInstall").classList.add("hidden"));
 
 // ---------- compartir
+// Siempre se comparte el link de alemmoon.com (nunca el de GitHub).
+const SHARE_URL = "https://alemmoon.com/radio-koe-pyahu/";
 $("btnShare").onclick = async () => {
-  const url = "https://alemmoon.com/radio-koe-pyahu/";
-  const data = { title: STATION, text: `Escuchá ${STATION} en vivo:`, url };
-  if (navigator.share) { try { await navigator.share(data); } catch (e) {} }
-  else { try { await navigator.clipboard.writeText(url); setStatus("Link copiado ✔"); } catch (e) { prompt("Copiá el link:", url); } }
+  const text = `Escuchá ${STATION} en vivo:`;
+  if (navigator.share) {
+    try { await navigator.share({ title: STATION, text, url: SHARE_URL }); return; }
+    catch (e) { if (e && e.name === "AbortError") return; }   // la persona canceló
+  }
+  // Si el teléfono no deja abrir el menú de compartir, abre WhatsApp con el mensaje listo.
+  window.open("https://wa.me/?text=" + encodeURIComponent(text + " " + SHARE_URL), "_blank");
 };
 
 // ---------- inicio
 applyBg();
 loadLink();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { applyBg(); loadLink(); } });
+setInterval(() => { if (wantPlay) loadLink(); }, 120000);   // mientras suena, revisa el panel cada 2 minutos
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>
