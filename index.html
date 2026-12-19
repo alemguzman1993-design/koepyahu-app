@@ -49,6 +49,9 @@
   .days label.on { background:var(--t); color:#06251c; border-color:var(--t); }
   .hours { display:flex; gap:10px; align-items:center; margin-top:10px; flex-wrap:wrap; }
   .hours input[type=time] { background:#0b0d12; color:inherit; border:1px solid var(--line); border-radius:10px; padding:10px; font-size:16px; }
+  .lvreq { display:flex; align-items:center; gap:8px; padding:10px 0; border-top:1px solid var(--line); }
+  .lvreq b { flex:1; } .lvreq button { flex:0 0 auto; min-width:0; padding:9px 14px; font-size:15px; }
+  .onair { display:inline-block; background:#3a0d1c; color:var(--red); font-weight:800; padding:5px 10px; border-radius:8px; }
   .grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:6px; }
   .cell { position:relative; aspect-ratio:3/4; border-radius:10px; overflow:hidden; background:#222 center/cover;
           border:3px solid transparent; cursor:pointer; display:flex; align-items:flex-end; justify-content:center; }
@@ -91,6 +94,61 @@
         <button id="btnSave">Guardar link</button>
       </div>
       <div id="msg" class="msg"></div>
+    </div>
+
+    <!-- 1b. En vivo desde el celular -->
+    <div class="card">
+      <h2>🎙 En vivo desde el celular</h2>
+      <div id="lvSetup">
+        <div class="help">Para misas, reuniones o celebraciones (con la computadora prendida). Pegá una sola vez
+          tu <b>link de administrador</b>: está en AlemCast → En vivo (o escaneá el QR).</div>
+        <input id="lvLink" type="url" inputmode="url" placeholder="https://...ts.net/envivo#k=..." style="margin-top:10px">
+        <div class="row"><button id="lvSave">Guardar mi link</button></div>
+      </div>
+      <div id="lvMain" class="hidden">
+        <div id="lvState" class="help">Revisando...</div>
+        <div class="row"><button id="lvGo" class="warn">🎙 Salir al aire yo, con mi celular</button></div>
+        <h2 style="margin-top:18px">Link para un invitado</h2>
+        <label for="lvLab">Para quién (opcional)</label>
+        <input id="lvLab" type="text" maxlength="40" placeholder="Ej.: Obispo">
+        <label for="lvMins" style="margin-top:10px">Tiempo máximo al aire</label>
+        <select id="lvMins"><option value="15">15 minutos</option><option value="30">30 minutos</option>
+          <option value="60" selected>1 hora</option><option value="90">1 hora y media</option>
+          <option value="120">2 horas</option><option value="180">3 horas</option></select>
+        <div class="row"><button id="lvNew">➕ Crear link nuevo</button></div>
+        <div id="lvNewBox" class="hidden">
+          <div class="current" id="lvNewLink" style="margin-top:10px"></div>
+          <div class="row"><button id="lvWa" class="alt">Mandar por WhatsApp</button><button id="lvCp" class="alt">Copiar</button></div>
+        </div>
+        <div class="help" style="margin-top:8px">Cada link sirve <b>una sola vez</b>. El invitado lo abre, pone su nombre
+          y te aparece abajo para darle el OK. Al terminar, al acabarse el tiempo o si lo anulás, ya no sirve.
+          Sin usar, se vence en 24 horas.</div>
+        <div id="lvNow" class="msg"></div>
+        <div id="lvList"></div>
+        <div class="row"><button id="lvForget" class="alt">Olvidar mi link en este celular</button></div>
+      </div>
+      <div id="lvMsg" class="msg"></div>
+    </div>
+
+    <!-- 1c. En vivo sin luz (Caster.fm) -->
+    <div class="card">
+      <h2>📡 En vivo sin luz (Caster.fm)</h2>
+      <div class="help">Funciona aunque la computadora esté apagada. Vos (o un invitado) transmitís a tu cuenta de
+        Caster.fm con una app de radio en el celular, y la radio de la gente pasa sola a esa transmisión.
+        Cuando termina, vuelve sola a lo de siempre.</div>
+      <label for="csUrl" style="margin-top:12px">Link para escuchar de Caster.fm (empieza con https://)</label>
+      <input id="csUrl" type="url" inputmode="url" placeholder="https://...">
+      <label for="csName" style="margin-top:10px">Nombre que ve la gente</label>
+      <input id="csName" type="text" maxlength="50" placeholder="Ej.: Misa desde la capilla">
+      <div class="check"><input id="csAuto" type="checkbox">
+        <label for="csAuto" style="margin:0">Siempre: cada vez que transmito, la radio pasa sola (sin tener que habilitar).</label></div>
+      <div class="row"><button id="csTest" class="alt">▶ Probar</button><button id="csSave">Guardar</button></div>
+      <div id="csState" class="help" style="margin-top:12px"></div>
+      <label for="csFor" style="margin-top:12px">O habilitar solo por un tiempo (para invitados)</label>
+      <select id="csFor"><option value="30">30 minutos</option><option value="60" selected>1 hora</option>
+        <option value="120">2 horas</option><option value="180">3 horas</option></select>
+      <div class="row"><button id="csOn" class="warn">📡 Habilitar ahora</button><button id="csOff" class="alt">■ Terminar</button></div>
+      <div id="csMsg" class="msg"></div>
     </div>
 
     <!-- 2. Cuando se va la luz -->
@@ -200,6 +258,7 @@ function normalize(j) {
   if (c.bg === undefined || c.bg === null) c.bg = "auto";
   c.bg = String(c.bg);
   if (!Array.isArray(c.schedule)) c.schedule = [];
+  if (!c.live || typeof c.live !== "object") c.live = { url: "", name: "En vivo", auto: false, until: "" };
   return c;
 }
 
@@ -246,6 +305,7 @@ function render() {
   bgChoice = cfg.bg || "auto";
   prog = cfg.schedule.map((e) => Object.assign({}, e, { days: e.days.slice() }));
   drawProg();
+  csRender();
   onSel();
   drawGrid();
 }
@@ -426,6 +486,106 @@ for (const s of STATIONS) { const o = document.createElement("option"); o.value 
 $("btnLogin").onclick = () => enter($("key").value, $("remember").checked);
 $("key").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btnLogin").click(); });
 $("btnLogout").onclick = () => { store(false, ""); token = ""; location.reload(); };
+
+// ---------- En vivo sin luz (Caster.fm)
+function csRender() {
+  const L = cfg.live || {};
+  if (document.activeElement !== $("csUrl")) $("csUrl").value = L.url || "";
+  if (document.activeElement !== $("csName")) $("csName").value = L.name && L.name !== "En vivo" ? L.name : "";
+  $("csAuto").checked = !!L.auto;
+  const until = Date.parse(L.until || "") || 0;
+  const hhmm = (t) => new Date(t).toLocaleTimeString("es-PY", { hour: "2-digit", minute: "2-digit", timeZone: "America/Asuncion" });
+  $("csState").textContent = !L.url ? "Todavía no pegaste el link de Caster.fm."
+    : L.auto ? "✔ Activado siempre: cuando transmitas, la radio pasa sola."
+    : until > Date.now() ? "✔ Habilitado hasta las " + hhmm(until) + ". Si alguien transmite, la radio pasa sola."
+    : "Apagado: aunque alguien transmita, no llega a la radio.";
+  $("csState").className = "help " + (L.url && (L.auto || until > Date.now()) ? "ok" : "");
+}
+const csLive = (extra) => Object.assign({ url: $("csUrl").value.trim(), name: $("csName").value.trim() || "En vivo",
+  auto: $("csAuto").checked, until: (cfg.live && cfg.live.until) || "" }, extra || {});
+function csValid() {
+  if (!/^https:\/\/\S+$/i.test($("csUrl").value.trim())) { say($("csMsg"), "Pegá el link para escuchar de Caster.fm (tiene que empezar con https://).", false); return false; }
+  return true;
+}
+$("csTest").onclick = () => test($("csUrl").value.trim(), "csTest", "▶ Probar", $("csMsg"));
+$("csSave").onclick = () => { if (!csValid()) return;
+  run("csSave", $("csMsg"), () => commit({ live: csLive() }, "en vivo (Caster.fm)"), "✔ Guardado."); };
+$("csOn").onclick = () => { if (!csValid()) return;
+  const until = new Date(Date.now() + (+$("csFor").value) * 60000).toISOString();
+  run("csOn", $("csMsg"), () => commit({ live: csLive({ until }) }, "habilitar en vivo"),
+      "📡 Habilitado. En 1 o 2 minutos, si alguien transmite, la radio pasa sola."); };
+$("csOff").onclick = () => run("csOff", $("csMsg"), () => commit({ live: csLive({ until: "", auto: false }) }, "terminar en vivo"),
+      "■ Terminado. La radio vuelve a lo de siempre (en 1 o 2 minutos).");
+setInterval(() => { if (cfg.live) csRender(); }, 30000);
+
+// ---------- En vivo desde el celular (habla directo con AlemCast por Tailscale)
+const lv = { key: "", base: "", timer: null, link: "" };
+try { lv.key = localStorage.getItem("live_key") || ""; lv.base = localStorage.getItem("live_base") || ""; } catch (e) {}
+const lvEsc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const LV_ST = { new: "Sin abrir", pending: "⏳ Listo, espera tu OK", approved: "✔ Con OK", live: "● AL AIRE" };
+function lvShow() {
+  $("lvSetup").classList.toggle("hidden", !!lv.key);
+  $("lvMain").classList.toggle("hidden", !lv.key);
+  clearInterval(lv.timer);
+  if (lv.key) { lvPoll(); lv.timer = setInterval(lvPoll, 3000); }
+}
+async function lvCall(path, body) {
+  const opt = { headers: { "X-Admin-Key": lv.key }, cache: "no-store" };
+  if (body !== undefined) { opt.method = "POST"; opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
+  const r = await fetch(lv.base + "/api/" + path, opt);
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 403) throw new Error("clave");
+  return j;
+}
+async function lvPoll() {
+  if (document.hidden || $("panel").classList.contains("hidden")) return;
+  let d;
+  try { d = await lvCall("admin/list"); }
+  catch (e) {
+    $("lvState").innerHTML = e.message === "clave"
+      ? "✖ La clave no sirve (¿la cambiaste en AlemCast?). Tocá «Olvidar» y pegá el link nuevo."
+      : "⚠ No hay conexión con la computadora (¿sin luz o AlemCast cerrado?). Esto funciona solo con la PC prendida.";
+    $("lvState").className = "help err"; $("lvList").innerHTML = ""; $("lvNow").innerHTML = "";
+    return;
+  }
+  $("lvState").textContent = "✔ Conectado con AlemCast."; $("lvState").className = "help ok";
+  $("lvNow").innerHTML = d.live ? '<span class="onair">● AL AIRE</span> ' + lvEsc(d.live.name) +
+    ' <button class="warn" style="min-width:0;padding:8px 12px;font-size:14px;margin-left:8px" onclick="lvCut()">Cortar</button>' : "";
+  $("lvList").innerHTML = d.invites.filter((i) => LV_ST[i.state]).map((i) =>
+    '<div class="lvreq"><b>' + lvEsc(i.name || i.label || "Invitado") + '</b><span class="help">' + LV_ST[i.state] + " · " + i.minutes + " min</span>" +
+    (i.state === "pending" ? '<button onclick="lvDecide(\'' + i.id + '\',true)">✔ OK</button>' : "") +
+    '<button class="warn" onclick="lvDecide(\'' + i.id + '\',false)">' + (i.state === "live" ? "Cortar" : "Anular") + "</button></div>").join("");
+}
+async function lvDecide(id, ok) { try { await lvCall("admin/decide", { id, ok }); } catch (e) {} lvPoll(); }
+async function lvCut() { try { await lvCall("admin/cut", {}); } catch (e) {} lvPoll(); }
+$("lvSave").onclick = () => {
+  const m = $("lvLink").value.trim().match(/^(https:\/\/[^\s#]+\/envivo)\/?#k=([\w-]+)$/);
+  if (!m) { say($("lvMsg"), "Ese no parece el link de administrador. Copialo de AlemCast → En vivo.", false); return; }
+  lv.base = m[1]; lv.key = m[2];
+  try { localStorage.setItem("live_key", lv.key); localStorage.setItem("live_base", lv.base); } catch (e) {}
+  say($("lvMsg"), "✔ Guardado en este celular.", true); lvShow();
+};
+$("lvForget").onclick = () => {
+  try { localStorage.removeItem("live_key"); localStorage.removeItem("live_base"); } catch (e) {}
+  lv.key = lv.base = ""; say($("lvMsg"), ""); lvShow();
+};
+$("lvGo").onclick = () => window.open(lv.base + "#k=" + lv.key, "_blank");
+$("lvNew").onclick = async () => {
+  $("lvNew").disabled = true;
+  try {
+    const r = await lvCall("admin/invite", { label: $("lvLab").value, minutes: +$("lvMins").value });
+    lv.link = lv.base + "#i=" + r.token;
+    $("lvNewLink").textContent = lv.link; $("lvNewBox").classList.remove("hidden");
+    say($("lvMsg"), "✔ Link creado. Mandáselo al invitado.", true);
+  } catch (e) { say($("lvMsg"), "No se pudo: la computadora no responde.", false); }
+  $("lvNew").disabled = false; lvPoll();
+};
+$("lvWa").onclick = () => window.open("https://wa.me/?text=" + encodeURIComponent(
+  "Tu link para salir al aire en Radio Ko'ē Pyahu (sirve una sola vez): " + lv.link), "_blank");
+$("lvCp").onclick = async () => {
+  try { await navigator.clipboard.writeText(lv.link); $("lvCp").textContent = "✔ Copiado"; } catch (e) {}
+};
+lvShow();
 const saved = store(true);
 if (saved) enter(saved, true);
 </script>
