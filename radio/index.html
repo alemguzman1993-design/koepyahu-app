@@ -250,7 +250,7 @@ window.addEventListener("appinstalled", () => $("btnInstall").classList.add("hid
 
 // ---------- compartir
 $("btnShare").onclick = async () => {
-  const url = location.href.split("#")[0].split("?")[0];
+  const url = "https://alemmoon.com/radio-koe-pyahu/";
   const data = { title: STATION, text: `Escuchá ${STATION} en vivo:`, url };
   if (navigator.share) { try { await navigator.share(data); } catch (e) {} }
   else { try { await navigator.clipboard.writeText(url); setStatus("Link copiado ✔"); } catch (e) { prompt("Copiá el link:", url); } }
