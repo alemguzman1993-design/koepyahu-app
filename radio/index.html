@@ -20,7 +20,8 @@
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 html, body { margin:0; height:100%; background:var(--bg); color:var(--fg);
 font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; overflow:hidden; }
-#bg { position:fixed; inset:0; background:center/cover no-repeat; transition:opacity .8s; }
+#bg { position:fixed; inset:-30px; background:center/cover no-repeat; filter:blur(24px) brightness(.8) saturate(1.15); transition:opacity .8s; }
+#bgf { position:fixed; inset:0; background:center/contain no-repeat; transition:opacity .8s; }
 #shade { position:fixed; inset:0; background:linear-gradient(180deg,rgba(0,0,0,.42) 0%,rgba(0,0,0,.08) 28%,
 rgba(0,0,0,.05) 55%,rgba(0,0,0,.6) 100%); }
 main { position:relative; height:100%; display:flex; flex-direction:column; align-items:center;
@@ -98,7 +99,7 @@ box-shadow:0 10px 30px rgba(0,0,0,.5); }
 <div class="s3">© Radio Ko'ē Pyahu</div>
 <div class="s4">✦ Creado por Marcos Núñez ✦</div>
 </div>
-<div id="bg"></div><div id="shade"></div>
+<div id="bg"></div><div id="bgf"></div><div id="shade"></div>
 <main>
 <div class="top">
 <h1>Radio Ko'ē Pyahu</h1>
@@ -119,7 +120,7 @@ box-shadow:0 10px 30px rgba(0,0,0,.5); }
 <div class="vol">
 <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3z"/></svg>
 <input id="vol" type="range" min="0" max="1" step="0.01" value="1" aria-label="Volumen">
-<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.970v8.05A4.5 4.5 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06a9 9 0 0 0 0-17.54z"/></svg>
+<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05A4.5 4.5 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06a9 9 0 0 0 0-17.54z"/></svg>
 </div>
 </div>
 <div class="bottom">
@@ -372,7 +373,7 @@ const bgUrl = (n) => `fondo_${String(n).padStart(2, "0")}.jpg`;
 function applyBg() {
 const choice = store("bg") || cfg.bg || "auto"; // lo que eligió la persona, si no lo que eligió la radio
 const n = choice === "auto" ? weeklyBg() : +choice;
-$("bg").style.backgroundImage = n > 0 ? `url(${bgUrl(n)})` : "none";
+$("bg").style.backgroundImage = $("bgf").style.backgroundImage = n > 0 ? `url(${bgUrl(n)})` : "none";
 }
 function openGallery() {
 const choice = store("bg") || "";
