@@ -16,141 +16,144 @@
 <meta property="og:description" content="Tocá para escuchar la radio.">
 <meta property="og:image" content="icon-512.png">
 <style>
-  :root { --bg:#12141a; --fg:#e8e8ea; --dim:#a7acbb; --gold:#e0b04a; --red:#ff3b3b; --g:#34d399; }
-  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg);
-               font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; overflow:hidden; }
-  #bg { position:fixed; inset:0; background:center/cover no-repeat; transition:opacity .8s; }
-  #shade { position:fixed; inset:0; background:linear-gradient(180deg,rgba(0,0,0,.42) 0%,rgba(0,0,0,.08) 28%,
-            rgba(0,0,0,.05) 55%,rgba(0,0,0,.6) 100%); }
-  main { position:relative; height:100%; display:flex; flex-direction:column; align-items:center;
-         justify-content:space-between; padding:calc(env(safe-area-inset-top) + 28px) 22px calc(env(safe-area-inset-bottom) + 16px); }
-  .top { text-align:center; }
-  h1 { margin:0; font-size:26px; letter-spacing:.02em; text-shadow:0 2px 12px #000; }
-  .status { margin-top:6px; font-size:14px; color:var(--dim); text-shadow:0 1px 6px #000; }
-  .status.live { color:#fff; } .status.live::before { content:"● "; color:var(--red); }
-  .center { display:flex; flex-direction:column; align-items:center; gap:22px; width:100%; }
-  #logo { width:min(64vw,280px); height:min(64vw,280px); border-radius:50%; filter:drop-shadow(0 10px 30px rgba(0,0,0,.6)); }
-  #logo.spin { animation:spin 14s linear infinite; }
-  #logo.spin.paused { animation-duration:40s; }
-  @keyframes spin { to { transform:rotate(360deg); } }
-  #now { min-height:22px; font-size:16px; text-align:center; max-width:90vw; text-shadow:0 1px 8px #000; }
-  #play { width:84px; height:84px; border-radius:50%; border:0; cursor:pointer; background:#fff; color:#111;
-          display:grid; place-items:center; box-shadow:0 8px 30px rgba(0,0,0,.5); }
-  #play svg { width:38px; height:38px; }
-  .vol { display:flex; align-items:center; gap:10px; width:min(80vw,320px); }
-  .vol svg { width:22px; height:22px; fill:#fff; flex:none; }
-  input[type=range] { width:100%; accent-color:#fff; }
-  .bottom { display:flex; flex-direction:column; align-items:center; gap:10px; width:100%; }
-  .row { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
-  .btn { border:1px solid rgba(255,255,255,.35); background:rgba(0,0,0,.35); color:#fff; border-radius:999px;
-         padding:9px 16px; font-size:14px; cursor:pointer; backdrop-filter:blur(6px); }
-  .btn.install { background:var(--gold); color:#111; border-color:var(--gold); font-weight:600; }
-  .hidden { display:none !important; }
-  .copy { font-size:13px; color:#fff; font-weight:600; text-shadow:0 1px 6px #000; }
-  .credit { font-family:Georgia,serif; font-style:italic; color:var(--gold); font-size:12.5px;
-            letter-spacing:.06em; text-shadow:0 1px 6px #000; }
-  .parish { margin-top:8px; text-align:center; line-height:1.25; text-shadow:0 1px 10px #000,0 0 2px #000; }
-  .parish .p1 { font-family:Georgia,"Times New Roman",serif; font-style:italic; font-size:17px; color:#fff; }
-  .parish .p2 { font-size:12.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--gold); margin-top:3px; }
-  .parish .p3 { font-size:12px; letter-spacing:.06em; color:#f1e6c8; margin-top:2px; }
-  .parish .p3::before, .parish .p3::after { content:"✦"; color:var(--gold); font-size:9px; margin:0 7px; vertical-align:2px; }
-  #status { display:inline-block; padding:3px 12px; border-radius:999px; background:rgba(0,0,0,.35);
-            backdrop-filter:blur(4px); }
-  /* presentación (igual que al abrir la app de Android) */
-  #splash { position:fixed; inset:0; z-index:9; background:#000; display:flex; flex-direction:column;
-            align-items:center; justify-content:center; transition:opacity .6s; }
-  #splash.gone { opacity:0; pointer-events:none; }
-  #splash img { width:min(62vw,250px); height:min(62vw,250px); border-radius:50%;
-                animation:intro 1.8s cubic-bezier(.12,.75,.3,1) both; }
-  @keyframes intro { from { transform:rotate(0) scale(.4); opacity:0; } to { transform:rotate(720deg) scale(1); opacity:1; } }
-  #splash .s1 { margin-top:26px; font-family:Georgia,serif; font-style:italic; font-size:18px; color:#fff;
-                opacity:0; animation:fade .8s .9s forwards; }
-  #splash .s2 { margin-top:4px; font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--gold);
-                opacity:0; animation:fade .8s 1.1s forwards; }
-  #splash .s3 { position:absolute; bottom:72px; font-weight:700; font-size:18px; color:#fff; opacity:0;
-                animation:fade .8s .9s forwards; }
-  #splash .s4 { position:absolute; bottom:42px; font-family:Georgia,serif; font-style:italic; color:var(--gold);
-                letter-spacing:.08em; font-size:13px; opacity:0; animation:fade .9s 1.4s forwards; }
-  @keyframes fade { to { opacity:1; } }
-  /* galería de fondos */
-  #gallery { position:fixed; inset:0; background:rgba(10,11,15,.96); z-index:5; overflow:auto;
-             padding:calc(env(safe-area-inset-top) + 18px) 14px 24px; }
-  #gallery h2 { margin:0 0 12px; font-size:18px; display:flex; justify-content:space-between; align-items:center; }
-  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
-  .cell { position:relative; aspect-ratio:3/4; border-radius:10px; overflow:hidden; background:#222 center/cover;
-          border:2px solid transparent; cursor:pointer; display:flex; align-items:flex-end; justify-content:center; }
-  .cell.sel { border-color:var(--gold); }
-  .cell span { width:100%; text-align:center; font-size:12px; padding:5px 3px; background:linear-gradient(transparent,rgba(0,0,0,.8)); }
-  #iosTip { position:fixed; left:12px; right:12px; bottom:calc(env(safe-area-inset-bottom) + 12px); z-index:6;
-            background:#fff; color:#111; border-radius:14px; padding:14px 16px; font-size:14px; line-height:1.45;
-            box-shadow:0 10px 30px rgba(0,0,0,.5); }
+:root { --bg:#12141a; --fg:#e8e8ea; --dim:#a7acbb; --gold:#e0b04a; --red:#ff3b3b; --g:#34d399; }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body { margin:0; height:100%; background:var(--bg); color:var(--fg);
+font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; overflow:hidden; }
+#bg { position:fixed; inset:0; background:center/cover no-repeat; transition:opacity .8s; }
+#shade { position:fixed; inset:0; background:linear-gradient(180deg,rgba(0,0,0,.42) 0%,rgba(0,0,0,.08) 28%,
+rgba(0,0,0,.05) 55%,rgba(0,0,0,.6) 100%); }
+main { position:relative; height:100%; display:flex; flex-direction:column; align-items:center;
+justify-content:space-between; padding:calc(env(safe-area-inset-top) + 28px) 22px calc(env(safe-area-inset-bottom) + 26px); }
+.top { text-align:center; }
+h1 { margin:0; font-size:26px; letter-spacing:.02em; text-shadow:0 2px 12px #000; }
+.status { margin-top:6px; font-size:14px; color:var(--dim); text-shadow:0 1px 6px #000; }
+.status.live { color:#fff; } .status.live::before { content:"● "; color:var(--red); }
+.center { display:flex; flex-direction:column; align-items:center; gap:min(22px,2.4vh); width:100%; }
+#logo { width:min(64vw,280px,34vh); height:min(64vw,280px,34vh); border-radius:50%; filter:drop-shadow(0 10px 30px rgba(0,0,0,.6)); }
+#logo.spin { animation:spin 14s linear infinite; }
+#logo.spin.paused { animation-duration:40s; }
+@media (max-height:680px) { main { padding-top:calc(env(safe-area-inset-top) + 14px); } h1 { font-size:22px; }
+.parish { margin-top:4px; } .parish .p1 { font-size:15px; } #logo { width:min(60vw,28vh); height:min(60vw,28vh); } }
+@keyframes spin { to { transform:rotate(360deg); } }
+#now { min-height:22px; font-size:16px; text-align:center; max-width:90vw; text-shadow:0 1px 8px #000; }
+#play { width:84px; height:84px; border-radius:50%; border:0; cursor:pointer; background:#fff; color:#111;
+display:grid; place-items:center; box-shadow:0 8px 30px rgba(0,0,0,.5); }
+#play svg { width:38px; height:38px; }
+.vol { display:flex; align-items:center; gap:10px; width:min(80vw,320px); }
+.vol svg { width:22px; height:22px; fill:#fff; flex:none; }
+input[type=range] { width:100%; accent-color:#fff; }
+.bottom { display:flex; flex-direction:column; align-items:center; gap:8px; width:100%; }
+.credit { font-size:13.5px !important; opacity:1; }
+.row { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+.btn { border:1px solid rgba(255,255,255,.35); background:rgba(0,0,0,.35); color:#fff; border-radius:999px;
+padding:9px 16px; font-size:14px; cursor:pointer; backdrop-filter:blur(6px); }
+.btn.install { background:var(--gold); color:#111; border-color:var(--gold); font-weight:600; }
+.hidden { display:none !important; }
+.copy { font-size:13px; color:#fff; font-weight:600; text-shadow:0 1px 6px #000; }
+.credit { font-family:Georgia,serif; font-style:italic; color:var(--gold); font-size:12.5px;
+letter-spacing:.06em; text-shadow:0 1px 6px #000; }
+.parish { margin-top:8px; text-align:center; line-height:1.25; text-shadow:0 1px 10px #000,0 0 2px #000; }
+.parish .p1 { font-family:Georgia,"Times New Roman",serif; font-style:italic; font-size:17px; color:#fff; }
+.parish .p2 { font-size:12.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--gold); margin-top:3px; }
+.parish .p3 { font-size:12px; letter-spacing:.06em; color:#f1e6c8; margin-top:2px; }
+.parish .p3::before, .parish .p3::after { content:"✦"; color:var(--gold); font-size:9px; margin:0 7px; vertical-align:2px; }
+#status { display:inline-block; padding:3px 12px; border-radius:999px; background:rgba(0,0,0,.35);
+backdrop-filter:blur(4px); }
+/* presentación (igual que al abrir la app de Android) */
+#splash { position:fixed; inset:0; z-index:9; background:#000; display:flex; flex-direction:column;
+align-items:center; justify-content:center; transition:opacity .6s; }
+#splash.gone { opacity:0; pointer-events:none; }
+#splash img { width:min(62vw,250px); height:min(62vw,250px); border-radius:50%;
+animation:intro 1.8s cubic-bezier(.12,.75,.3,1) both; }
+@keyframes intro { from { transform:rotate(0) scale(.4); opacity:0; } to { transform:rotate(720deg) scale(1); opacity:1; } }
+#splash .s1 { margin-top:26px; font-family:Georgia,serif; font-style:italic; font-size:18px; color:#fff;
+opacity:0; animation:fade .8s .9s forwards; }
+#splash .s2 { margin-top:4px; font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--gold);
+opacity:0; animation:fade .8s 1.1s forwards; }
+#splash .s3 { position:absolute; bottom:72px; font-weight:700; font-size:18px; color:#fff; opacity:0;
+animation:fade .8s .9s forwards; }
+#splash .s4 { position:absolute; bottom:42px; font-family:Georgia,serif; font-style:italic; color:var(--gold);
+letter-spacing:.08em; font-size:13px; opacity:0; animation:fade .9s 1.4s forwards; }
+@keyframes fade { to { opacity:1; } }
+/* galería de fondos */
+#gallery { position:fixed; inset:0; background:rgba(10,11,15,.96); z-index:5; overflow:auto;
+padding:calc(env(safe-area-inset-top) + 18px) 14px 24px; }
+#gallery h2 { margin:0 0 12px; font-size:18px; display:flex; justify-content:space-between; align-items:center; }
+.grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+.cell { position:relative; aspect-ratio:3/4; border-radius:10px; overflow:hidden; background:#222 center/cover;
+border:2px solid transparent; cursor:pointer; display:flex; align-items:flex-end; justify-content:center; }
+.cell.sel { border-color:var(--gold); }
+.cell span { width:100%; text-align:center; font-size:12px; padding:5px 3px; background:linear-gradient(transparent,rgba(0,0,0,.8)); }
+#iosTip { position:fixed; left:12px; right:12px; bottom:calc(env(safe-area-inset-bottom) + 12px); z-index:6;
+background:#fff; color:#111; border-radius:14px; padding:14px 16px; font-size:14px; line-height:1.45;
+box-shadow:0 10px 30px rgba(0,0,0,.5); }
 </style>
 </head>
 <body>
 <div id="splash" aria-hidden="true">
-  <img src="logo.png" alt="">
-  <div class="s1">Parroquia San Vicente de Paúl</div>
-  <div class="s2">Diócesis de Benjamín Aceval · Chaco paraguayo</div>
-  <div class="s3">© Radio Ko'ē Pyahu</div>
-  <div class="s4">✦ Creado por Marcos Núñez ✦</div>
+<img src="logo.png" alt="">
+<div class="s1">Parroquia San Vicente de Paúl</div>
+<div class="s2">Diócesis de Benjamín Aceval · Chaco paraguayo</div>
+<div class="s3">© Radio Ko'ē Pyahu</div>
+<div class="s4">✦ Creado por Marcos Núñez ✦</div>
 </div>
 <div id="bg"></div><div id="shade"></div>
 <main>
-  <div class="top">
-    <h1>Radio Ko'ē Pyahu</h1>
-    <div class="parish">
-      <div class="p1">Parroquia San Vicente de Paúl</div>
-      <div class="p2">Diócesis de Benjamín Aceval</div>
-      <div class="p3">Chaco paraguayo</div>
-    </div>
-    <div id="status" class="status">Tocá ▶ para escuchar</div>
-  </div>
-  <div class="center">
-    <img id="logo" class="spin paused" src="logo.png" alt="Logo de Radio Ko'ē Pyahu">
-    <div id="now"></div>
-    <button id="play" aria-label="Escuchar">
-      <svg id="icoPlay" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-      <svg id="icoPause" class="hidden" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
-    </button>
-    <div class="vol">
-      <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3z"/></svg>
-      <input id="vol" type="range" min="0" max="1" step="0.01" value="1" aria-label="Volumen">
-      <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05A4.5 4.5 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06a9 9 0 0 0 0-17.54z"/></svg>
-    </div>
-  </div>
-  <div class="bottom">
-    <div class="row">
-      <button id="btnInstall" class="btn install hidden">⬇ Instalar la app</button>
-      <button id="btnBg" class="btn">🖼 Fondos</button>
-      <button id="btnShare" class="btn">↗ Compartir</button>
-    </div>
-    <div class="copy">© Radio Ko'ē Pyahu</div>
-    <div class="credit">✦ Creado por Marcos Núñez ✦</div>
-  </div>
+<div class="top">
+<h1>Radio Ko'ē Pyahu</h1>
+<div class="parish">
+<div class="p1">Parroquia San Vicente de Paúl</div>
+<div class="p2">Diócesis de Benjamín Aceval</div>
+<div class="p3">Chaco paraguayo</div>
+</div>
+<div id="status" class="status">Tocá ▶ para escuchar</div>
+</div>
+<div class="center">
+<img id="logo" class="spin paused" src="logo.png" alt="Logo de Radio Ko'ē Pyahu">
+<div id="now"></div>
+<button id="play" aria-label="Escuchar">
+<svg id="icoPlay" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+<svg id="icoPause" class="hidden" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+</button>
+<div class="vol">
+<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3z"/></svg>
+<input id="vol" type="range" min="0" max="1" step="0.01" value="1" aria-label="Volumen">
+<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.970v8.05A4.5 4.5 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06a9 9 0 0 0 0-17.54z"/></svg>
+</div>
+</div>
+<div class="bottom">
+<div class="row">
+<button id="btnInstall" class="btn install hidden">⬇ Instalar la app</button>
+<button id="btnBg" class="btn">🖼 Fondos</button>
+<button id="btnShare" class="btn">↗ Compartir</button>
+</div>
+<div class="copy">© Radio Ko'ē Pyahu</div>
+<div class="credit">✦ Creado por Marcos Núñez ✦</div>
+</div>
 </main>
 
 <div id="gallery" class="hidden">
-  <h2>Elegí un fondo <button id="closeGal" class="btn">Listo</button></h2>
-  <div id="grid" class="grid"></div>
+<h2>Elegí un fondo <button id="closeGal" class="btn">Listo</button></h2>
+<div id="grid" class="grid"></div>
 </div>
 <div id="iosTip" class="hidden">
-  Para instalarla en el iPhone: tocá <b>Compartir</b> (el cuadrado con la flecha) y después
-  <b>«Agregar a inicio»</b>. <br><button class="btn" style="color:#111;border-color:#111;margin-top:8px" id="closeTip">Entendido</button>
+Para instalarla en el iPhone: tocá <b>Compartir</b> (el cuadrado con la flecha) y después
+<b>«Agregar a inicio»</b>. <br><button class="btn" style="color:#111;border-color:#111;margin-top:8px" id="closeTip">Entendido</button>
 </div>
 <audio id="audio" preload="none"></audio>
 
 <script>
 const STATION = "Radio Ko'ē Pyahu";
 const DEFAULT_LINK = "https://desktop-amrl4hj.tail68e87c.ts.net/live.mp3";
-const PANEL = "../radio.json";          // el mismo archivo que maneja tu panel
+const PANEL = "../radio.json"; // el mismo archivo que maneja tu panel
 const N_BG = 15;
 const $ = (id) => document.getElementById(id);
 const audio = $("audio");
 let wantPlay = false, retry = 0, retryTimer = null, deferredInstall = null;
 
 function store(k, v) {
-  try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; }
+try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; }
 }
 
 // ---------- configuración del panel (link, respaldo, fondo)
@@ -159,168 +162,168 @@ const cfg = { main: DEFAULT_LINK, backup: "", backupName: "", mode: "normal", au
 let source = "main", playingUrl = "", fails = 0, probeTimer = null, probing = false;
 
 function readCfg(j) {
-  if (!j || typeof j !== "object") return;
-  const ok = (u) => typeof u === "string" && /^https?:\/\//i.test(u.trim());
-  const m = ok(j.main) ? j.main : (j.mode !== "backup" && ok(j.link) ? j.link : ok(j.stream_url) ? j.stream_url : "");
-  if (m) cfg.main = m.trim();
-  cfg.backup = ok(j.backup) ? j.backup.trim() : "";
-  cfg.backupName = (j.backup_name || "otra radio").trim();
-  cfg.mode = j.mode === "backup" ? "backup" : "normal";
-  cfg.auto = j.auto !== false;
-  cfg.bg = j.bg === undefined || j.bg === null ? "auto" : String(j.bg);
-  cfg.schedule = Array.isArray(j.schedule) ? j.schedule.filter((e) => e && ok(e.url) && Array.isArray(e.days)) : [];
-  // en vivo desde el celular (Caster.fm): funciona aunque no haya luz en la radio
-  const lv = j.live || {};
-  cfg.live = { url: /^https:\/\//i.test(lv.url || "") ? lv.url.trim() : "", name: (lv.name || "En vivo").trim(),
-               auto: !!lv.auto, until: Date.parse(lv.until || "") || 0 };
+if (!j || typeof j !== "object") return;
+const ok = (u) => typeof u === "string" && /^https?:\/\//i.test(u.trim());
+const m = ok(j.main) ? j.main : (j.mode !== "backup" && ok(j.link) ? j.link : ok(j.stream_url) ? j.stream_url : "");
+if (m) cfg.main = m.trim();
+cfg.backup = ok(j.backup) ? j.backup.trim() : "";
+cfg.backupName = (j.backup_name || "otra radio").trim();
+cfg.mode = j.mode === "backup" ? "backup" : "normal";
+cfg.auto = j.auto !== false;
+cfg.bg = j.bg === undefined || j.bg === null ? "auto" : String(j.bg);
+cfg.schedule = Array.isArray(j.schedule) ? j.schedule.filter((e) => e && ok(e.url) && Array.isArray(e.days)) : [];
+// en vivo desde el celular (Caster.fm): funciona aunque no haya luz en la radio
+const lv = j.live || {};
+cfg.live = { url: /^https:\/\//i.test(lv.url || "") ? lv.url.trim() : "", name: (lv.name || "En vivo").trim(),
+auto: !!lv.auto, until: Date.parse(lv.until || "") || 0 };
 }
 
 // ---------- En vivo (Caster.fm): si está habilitado y alguien transmite, la radio pasa sola
 let liveBack = "main", liveTimer = null, liveCool = 0, liveChecking = false;
 const liveAllowed = () => !!(cfg.live && cfg.live.url && (cfg.live.auto || Date.now() < cfg.live.until));
 function liveProbe() {
-  if (!wantPlay || source === "live" || liveChecking || !liveAllowed() || Date.now() < liveCool) return;
-  liveChecking = true;
-  const t = new Audio(); t.muted = true; t.preload = "auto";
-  let done = false;
-  const finish = (ok) => {
-    if (done) return; done = true; liveChecking = false;
-    t.pause(); t.removeAttribute("src"); t.load();
-    if (ok && wantPlay && source !== "live" && liveAllowed()) { liveBack = source; source = "live"; stopProbe(); start(); }
-  };
-  t.addEventListener("canplay", () => finish(true));
-  t.addEventListener("playing", () => finish(true));
-  t.addEventListener("error", () => finish(false));
-  setTimeout(() => finish(false), 10000);
-  t.src = cfg.live.url + (cfg.live.url.includes("?") ? "&" : "?") + "probe=" + Date.now();
-  t.play().catch(() => {});
+if (!wantPlay || source === "live" || liveChecking || !liveAllowed() || Date.now() < liveCool) return;
+liveChecking = true;
+const t = new Audio(); t.muted = true; t.preload = "auto";
+let done = false;
+const finish = (ok) => {
+if (done) return; done = true; liveChecking = false;
+t.pause(); t.removeAttribute("src"); t.load();
+if (ok && wantPlay && source !== "live" && liveAllowed()) { liveBack = source; source = "live"; stopProbe(); start(); }
+};
+t.addEventListener("canplay", () => finish(true));
+t.addEventListener("playing", () => finish(true));
+t.addEventListener("error", () => finish(false));
+setTimeout(() => finish(false), 10000);
+t.src = cfg.live.url + (cfg.live.url.includes("?") ? "&" : "?") + "probe=" + Date.now();
+t.play().catch(() => {});
 }
-function liveEnd() {                       // terminó la transmisión en vivo: vuelve lo de antes
-  liveCool = Date.now() + 30000;
-  source = liveBack === "live" ? "main" : liveBack;
-  if (source === "auto") scheduleProbe();
-  if (wantPlay) start();
+function liveEnd() { // terminó la transmisión en vivo: vuelve lo de antes
+liveCool = Date.now() + 30000;
+source = liveBack === "live" ? "main" : liveBack;
+if (source === "auto") scheduleProbe();
+if (wantPlay) start();
 }
 
 // Programación del respaldo (hora de Paraguay): a ciertas horas suena otra radio.
 function pyNow() {
-  try {
-    const p = new Intl.DateTimeFormat("en-US", { timeZone: "America/Asuncion", weekday: "short",
-      hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date());
-    const g = (t) => (p.find((x) => x.type === t) || {}).value;
-    return { day: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(g("weekday")), min: (+g("hour") % 24) * 60 + (+g("minute")) };
-  } catch (e) { const d = new Date(); return { day: d.getDay(), min: d.getHours() * 60 + d.getMinutes() }; }
+try {
+const p = new Intl.DateTimeFormat("en-US", { timeZone: "America/Asuncion", weekday: "short",
+hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date());
+const g = (t) => (p.find((x) => x.type === t) || {}).value;
+return { day: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(g("weekday")), min: (+g("hour") % 24) * 60 + (+g("minute")) };
+} catch (e) { const d = new Date(); return { day: d.getDay(), min: d.getHours() * 60 + d.getMinutes() }; }
 }
 const toMin = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ""); return m ? (+m[1]) * 60 + (+m[2]) : -1; };
 function backupNow() {
-  const { day, min } = pyNow();
-  for (const e of cfg.schedule) {
-    const a = toMin(e.start), b = toMin(e.end), days = e.days;
-    if (a < 0 || b < 0 || a === b) continue;
-    if (a < b ? (days.includes(day) && min >= a && min < b)
-              : ((days.includes(day) && min >= a) || (days.includes((day + 6) % 7) && min < b)))
-      return { url: e.url.trim(), name: e.name || "otra radio" };
-  }
-  return { url: cfg.backup, name: cfg.backupName };
+const { day, min } = pyNow();
+for (const e of cfg.schedule) {
+const a = toMin(e.start), b = toMin(e.end), days = e.days;
+if (a < 0 || b < 0 || a === b) continue;
+if (a < b ? (days.includes(day) && min >= a && min < b)
+: ((days.includes(day) && min >= a) || (days.includes((day + 6) % 7) && min < b)))
+return { url: e.url.trim(), name: e.name || "otra radio" };
+}
+return { url: cfg.backup, name: cfg.backupName };
 }
 const hasBackup = () => !!backupNow().url;
 function urlFor(src) { return src === "live" ? cfg.live.url : src === "main" ? cfg.main : backupNow().url; }
 
 async function loadLink() {
-  try { readCfg(JSON.parse(store("cfg") || "null")); } catch (e) {}
-  const old = store("link"); if (old && !store("cfg")) cfg.main = old;     // dato de la versión anterior
-  try {
-    const r = await fetch(PANEL + "?t=" + Math.floor(Date.now() / 60000), { cache: "no-store" });
-    const j = await r.json();
-    readCfg(j); store("cfg", JSON.stringify(j));
-  } catch (e) { /* sin panel: se usa lo último conocido */ }
-  applyBg();
-  // decidir qué tiene que sonar
-  if (source === "live") {
-    if (!liveAllowed()) { liveEnd(); showSource(); return; }   // se terminó el tiempo habilitado
-    if (urlFor("live") !== playingUrl && wantPlay) start();
-    showSource(); return;
-  }
-  let want = source;
-  if (cfg.mode === "backup") want = "forced";
-  else if (source === "forced") want = "main";
-  if (want !== "main" && !hasBackup()) want = "main";
-  const changed = want !== source || urlFor(want) !== playingUrl;
-  source = want;
-  if (source === "auto") scheduleProbe(); else stopProbe();
-  if (wantPlay && changed) start();
-  showSource();
+try { readCfg(JSON.parse(store("cfg") || "null")); } catch (e) {}
+const old = store("link"); if (old && !store("cfg")) cfg.main = old; // dato de la versión anterior
+try {
+const r = await fetch(PANEL + "?t=" + Math.floor(Date.now() / 60000), { cache: "no-store" });
+const j = await r.json();
+readCfg(j); store("cfg", JSON.stringify(j));
+} catch (e) { /* sin panel: se usa lo último conocido */ }
+applyBg();
+// decidir qué tiene que sonar
+if (source === "live") {
+if (!liveAllowed()) { liveEnd(); showSource(); return; } // se terminó el tiempo habilitado
+if (urlFor("live") !== playingUrl && wantPlay) start();
+showSource(); return;
+}
+let want = source;
+if (cfg.mode === "backup") want = "forced";
+else if (source === "forced") want = "main";
+if (want !== "main" && !hasBackup()) want = "main";
+const changed = want !== source || urlFor(want) !== playingUrl;
+source = want;
+if (source === "auto") scheduleProbe(); else stopProbe();
+if (wantPlay && changed) start();
+showSource();
 }
 
 function showSource() {
-  if (source === "live") $("now").textContent = "🔴 En vivo: " + cfg.live.name;
-  else if (source === "forced") $("now").textContent = "Programación especial: " + backupNow().name;
-  else if (source === "auto") $("now").textContent = "Mientras volvemos, sonando: " + backupNow().name;
-  else if (/^(Programación|Mientras|🔴)/.test($("now").textContent)) $("now").textContent = "";
+if (source === "live") $("now").textContent = "🔴 En vivo: " + cfg.live.name;
+else if (source === "forced") $("now").textContent = "Programación especial: " + backupNow().name;
+else if (source === "auto") $("now").textContent = "Mientras volvemos, sonando: " + backupNow().name;
+else if (/^(Programación|Mientras|🔴)/.test($("now").textContent)) $("now").textContent = "";
 }
 
 // ---------- reproducción
 function setStatus(text, live) { $("status").textContent = text; $("status").classList.toggle("live", !!live); }
 function setUi(playing) {
-  $("icoPlay").classList.toggle("hidden", playing);
-  $("icoPause").classList.toggle("hidden", !playing);
-  $("play").setAttribute("aria-label", playing ? "Pausar" : "Escuchar");
-  $("logo").classList.toggle("paused", !playing);
+$("icoPlay").classList.toggle("hidden", playing);
+$("icoPause").classList.toggle("hidden", !playing);
+$("play").setAttribute("aria-label", playing ? "Pausar" : "Escuchar");
+$("logo").classList.toggle("paused", !playing);
 }
 function start() {
-  clearTimeout(retryTimer);
-  wantPlay = true;
-  setStatus("Conectando...");
-  playingUrl = urlFor(source);
-  audio.src = playingUrl + (playingUrl.includes("?") ? "&" : "?") + "r=" + Date.now();  // siempre en vivo, sin caché
-  audio.play().catch(() => { setStatus("Tocá ▶ para escuchar"); wantPlay = false; setUi(false); });
-  setUi(true);
-  showSource();
-  mediaSession(source === "main" ? "" : source === "live" ? "En vivo: " + cfg.live.name : backupNow().name);
+clearTimeout(retryTimer);
+wantPlay = true;
+setStatus("Conectando...");
+playingUrl = urlFor(source);
+audio.src = playingUrl + (playingUrl.includes("?") ? "&" : "?") + "r=" + Date.now(); // siempre en vivo, sin caché
+audio.play().catch(() => { setStatus("Tocá ▶ para escuchar"); wantPlay = false; setUi(false); });
+setUi(true);
+showSource();
+mediaSession(source === "main" ? "" : source === "live" ? "En vivo: " + cfg.live.name : backupNow().name);
 }
 function stop() {
-  wantPlay = false;
-  clearTimeout(retryTimer); stopProbe();
-  audio.pause(); audio.removeAttribute("src"); audio.load();
-  setUi(false); setStatus("Pausado"); $("now").textContent = "";
+wantPlay = false;
+clearTimeout(retryTimer); stopProbe();
+audio.pause(); audio.removeAttribute("src"); audio.load();
+setUi(false); setStatus("Pausado"); $("now").textContent = "";
 }
 function reconnect() {
-  if (!wantPlay) return;
-  if (source === "live") { liveEnd(); return; }
-  if (source === "main" && cfg.auto && hasBackup() && navigator.onLine) {
-    fails++;
-    if (fails >= 2) {                      // la radio no responde (¿se fue la luz?): pasar al respaldo
-      fails = 0; retry = 0; source = "auto";
-      scheduleProbe(); start(); return;
-    }
-  }
-  retry++;
-  const wait = Math.min(15000, 2000 * retry);
-  setStatus(navigator.onLine ? "Reconectando..." : "Sin Internet: esperando señal...");
-  clearTimeout(retryTimer);
-  retryTimer = setTimeout(async () => { await loadLink(); if (wantPlay) start(); }, wait);
+if (!wantPlay) return;
+if (source === "live") { liveEnd(); return; }
+if (source === "main" && cfg.auto && hasBackup() && navigator.onLine) {
+fails++;
+if (fails >= 2) { // la radio no responde (¿se fue la luz?): pasar al respaldo
+fails = 0; retry = 0; source = "auto";
+scheduleProbe(); start(); return;
+}
+}
+retry++;
+const wait = Math.min(15000, 2000 * retry);
+setStatus(navigator.onLine ? "Reconectando..." : "Sin Internet: esperando señal...");
+clearTimeout(retryTimer);
+retryTimer = setTimeout(async () => { await loadLink(); if (wantPlay) start(); }, wait);
 }
 
 // Mientras suena el respaldo automático, cada minuto se prueba en silencio si la radio volvió.
 function stopProbe() { clearInterval(probeTimer); probeTimer = null; }
 function scheduleProbe() { if (!probeTimer) probeTimer = setInterval(probeMain, 60000); }
 function probeMain() {
-  if (source !== "auto" || probing || !wantPlay) return;
-  probing = true;
-  const t = new Audio();
-  t.muted = true; t.preload = "auto";
-  let done = false;
-  const finish = (ok) => {
-    if (done) return; done = true; probing = false;
-    t.pause(); t.removeAttribute("src"); t.load();
-    if (ok && source === "auto" && wantPlay) { source = "main"; fails = 0; stopProbe(); start(); }
-  };
-  t.addEventListener("canplay", () => finish(true));
-  t.addEventListener("playing", () => finish(true));
-  t.addEventListener("error", () => finish(false));
-  setTimeout(() => finish(false), 12000);
-  t.src = cfg.main + (cfg.main.includes("?") ? "&" : "?") + "probe=" + Date.now();
-  t.play().catch(() => {});
+if (source !== "auto" || probing || !wantPlay) return;
+probing = true;
+const t = new Audio();
+t.muted = true; t.preload = "auto";
+let done = false;
+const finish = (ok) => {
+if (done) return; done = true; probing = false;
+t.pause(); t.removeAttribute("src"); t.load();
+if (ok && source === "auto" && wantPlay) { source = "main"; fails = 0; stopProbe(); start(); }
+};
+t.addEventListener("canplay", () => finish(true));
+t.addEventListener("playing", () => finish(true));
+t.addEventListener("error", () => finish(false));
+setTimeout(() => finish(false), 12000);
+t.src = cfg.main + (cfg.main.includes("?") ? "&" : "?") + "probe=" + Date.now();
+t.play().catch(() => {});
 }
 
 audio.addEventListener("playing", () => { retry = 0; if (source === "main") fails = 0; setStatus("EN VIVO", true); setUi(true); });
@@ -334,78 +337,78 @@ $("vol").oninput = (e) => { audio.volume = +e.target.value; store("vol", e.targe
 const v = store("vol"); if (v !== null) { $("vol").value = v; audio.volume = +v; }
 
 function mediaSession(title) {
-  if (!("mediaSession" in navigator)) return;
-  navigator.mediaSession.metadata = new MediaMetadata({
-    title: title || STATION, artist: title ? STATION : "En vivo",
-    artwork: [{ src: "icon-512.png", sizes: "512x512", type: "image/png" }] });
-  navigator.mediaSession.setActionHandler("play", start);
-  navigator.mediaSession.setActionHandler("pause", stop);
-  try { navigator.mediaSession.setActionHandler("stop", stop); } catch (e) {}
+if (!("mediaSession" in navigator)) return;
+navigator.mediaSession.metadata = new MediaMetadata({
+title: title || STATION, artist: title ? STATION : "En vivo",
+artwork: [{ src: "icon-512.png", sizes: "512x512", type: "image/png" }] });
+navigator.mediaSession.setActionHandler("play", start);
+navigator.mediaSession.setActionHandler("pause", stop);
+try { navigator.mediaSession.setActionHandler("stop", stop); } catch (e) {}
 }
 
 // ---------- canción que suena (si el servidor lo informa)
 async function nowPlaying() {
-  if (!wantPlay || source !== "main") return;
-  try {
-    const u = new URL(cfg.main);
-    const r = await fetch(u.origin + "/status-json.xsl", { cache: "no-store" });
-    let src = (await r.json()).icestats.source;
-    if (Array.isArray(src)) src = src.find((s) => (s.listenurl || "").includes(u.pathname)) || src[0];
-    const t = (src && src.title || "").trim();
-    if (t && t !== $("now").textContent) { $("now").textContent = t; mediaSession(t); }
-  } catch (e) { /* no disponible */ }
+if (!wantPlay || source !== "main") return;
+try {
+const u = new URL(cfg.main);
+const r = await fetch(u.origin + "/status-json.xsl", { cache: "no-store" });
+let src = (await r.json()).icestats.source;
+if (Array.isArray(src)) src = src.find((s) => (s.listenurl || "").includes(u.pathname)) || src[0];
+const t = (src && src.title || "").trim();
+if (t && t !== $("now").textContent) { $("now").textContent = t; mediaSession(t); }
+} catch (e) { /* no disponible */ }
 }
 setInterval(nowPlaying, 15000);
 
 // ---------- fondos: automático (cambia cada lunes) o elegido
 function weeklyBg() {
-  const now = new Date();
-  const local = now.getTime() - now.getTimezoneOffset() * 60000;
-  const days = Math.floor(local / 86400000);
-  const week = Math.floor((days + 3) / 7);            // semanas que empiezan el lunes
-  return ((week % N_BG) + N_BG) % N_BG + 1;
+const now = new Date();
+const local = now.getTime() - now.getTimezoneOffset() * 60000;
+const days = Math.floor(local / 86400000);
+const week = Math.floor((days + 3) / 7); // semanas que empiezan el lunes
+return ((week % N_BG) + N_BG) % N_BG + 1;
 }
 const bgUrl = (n) => `fondo_${String(n).padStart(2, "0")}.jpg`;
 function applyBg() {
-  const choice = store("bg") || cfg.bg || "auto";   // lo que eligió la persona, si no lo que eligió la radio
-  const n = choice === "auto" ? weeklyBg() : +choice;
-  $("bg").style.backgroundImage = n > 0 ? `url(${bgUrl(n)})` : "none";
+const choice = store("bg") || cfg.bg || "auto"; // lo que eligió la persona, si no lo que eligió la radio
+const n = choice === "auto" ? weeklyBg() : +choice;
+$("bg").style.backgroundImage = n > 0 ? `url(${bgUrl(n)})` : "none";
 }
 function openGallery() {
-  const choice = store("bg") || "";
-  const grid = $("grid"); grid.innerHTML = "";
-  const radioBg = cfg.bg === "auto" ? weeklyBg() : +cfg.bg;
-  const items = [["", "El de la radio", radioBg > 0 ? bgUrl(radioBg) : ""],
-                 ["auto", "Automático · cambia cada semana", bgUrl(weeklyBg())], ["0", "Sin fondo", ""]];
-  for (let i = 1; i <= N_BG; i++) items.push([String(i), `Fondo ${i}`, bgUrl(i)]);
-  for (const [val, label, img] of items) {
-    const c = document.createElement("div");
-    c.className = "cell" + (val === choice ? " sel" : "");
-    if (img) c.style.backgroundImage = `url(${img})`;
-    c.innerHTML = `<span>${label}</span>`;
-    c.onclick = () => { store("bg", val); applyBg(); openGallery(); };
-    grid.appendChild(c);
-  }
-  $("gallery").classList.remove("hidden");
+const choice = store("bg") || "";
+const grid = $("grid"); grid.innerHTML = "";
+const radioBg = cfg.bg === "auto" ? weeklyBg() : +cfg.bg;
+const items = [["", "El de la radio", radioBg > 0 ? bgUrl(radioBg) : ""],
+["auto", "Automático · cambia cada semana", bgUrl(weeklyBg())], ["0", "Sin fondo", ""]];
+for (let i = 1; i <= N_BG; i++) items.push([String(i), `Fondo ${i}`, bgUrl(i)]);
+for (const [val, label, img] of items) {
+const c = document.createElement("div");
+c.className = "cell" + (val === choice ? " sel" : "");
+if (img) c.style.backgroundImage = `url(${img})`;
+c.innerHTML = `<span>${label}</span>`;
+c.onclick = () => { store("bg", val); applyBg(); openGallery(); };
+grid.appendChild(c);
+}
+$("gallery").classList.remove("hidden");
 }
 $("btnBg").onclick = openGallery;
 $("closeGal").onclick = () => $("gallery").classList.add("hidden");
 
 // ---------- instalar como app
 window.addEventListener("beforeinstallprompt", (e) => {
-  e.preventDefault(); deferredInstall = e; $("btnInstall").classList.remove("hidden");
+e.preventDefault(); deferredInstall = e; $("btnInstall").classList.remove("hidden");
 });
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
 const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
 if (isIOS && !standalone) $("btnInstall").classList.remove("hidden");
 $("btnInstall").onclick = async () => {
-  if (deferredInstall) {
-    deferredInstall.prompt();
-    await deferredInstall.userChoice;
-    deferredInstall = null; $("btnInstall").classList.add("hidden");
-  } else if (isIOS) {
-    $("iosTip").classList.remove("hidden");
-  }
+if (deferredInstall) {
+deferredInstall.prompt();
+await deferredInstall.userChoice;
+deferredInstall = null; $("btnInstall").classList.add("hidden");
+} else if (isIOS) {
+$("iosTip").classList.remove("hidden");
+}
 };
 $("closeTip").onclick = () => $("iosTip").classList.add("hidden");
 window.addEventListener("appinstalled", () => $("btnInstall").classList.add("hidden"));
@@ -414,31 +417,31 @@ window.addEventListener("appinstalled", () => $("btnInstall").classList.add("hid
 // Siempre se comparte el link de alemmoon.com (nunca el de GitHub).
 const SHARE_URL = "https://alemmoon.com/radio-koe-pyahu/";
 $("btnShare").onclick = async () => {
-  const text = `Escuchá ${STATION} en vivo:`;
-  if (navigator.share) {
-    try { await navigator.share({ title: STATION, text, url: SHARE_URL }); return; }
-    catch (e) { if (e && e.name === "AbortError") return; }   // la persona canceló
-  }
-  // Si el teléfono no deja abrir el menú de compartir, abre WhatsApp con el mensaje listo.
-  window.open("https://wa.me/?text=" + encodeURIComponent(text + " " + SHARE_URL), "_blank");
+const text = `Escuchá ${STATION} en vivo:`;
+if (navigator.share) {
+try { await navigator.share({ title: STATION, text, url: SHARE_URL }); return; }
+catch (e) { if (e && e.name === "AbortError") return; } // la persona canceló
+}
+// Si el teléfono no deja abrir el menú de compartir, abre WhatsApp con el mensaje listo.
+window.open("https://wa.me/?text=" + encodeURIComponent(text + " " + SHARE_URL), "_blank");
 };
 
 // ---------- inicio
 // presentación: una vez por visita, como al abrir la app de Android
 (function () {
-  const sp = $("splash");
-  let seen = false;
-  try { seen = sessionStorage.getItem("intro") === "1"; sessionStorage.setItem("intro", "1"); } catch (e) {}
-  if (seen || matchMedia("(prefers-reduced-motion: reduce)").matches) { sp.remove(); return; }
-  const close = () => { sp.classList.add("gone"); setTimeout(() => sp.remove(), 700); };
-  setTimeout(close, 2600);
-  sp.addEventListener("click", close);
+const sp = $("splash");
+let seen = false;
+try { seen = sessionStorage.getItem("intro") === "1"; sessionStorage.setItem("intro", "1"); } catch (e) {}
+if (seen || matchMedia("(prefers-reduced-motion: reduce)").matches) { sp.remove(); return; }
+const close = () => { sp.classList.add("gone"); setTimeout(() => sp.remove(), 700); };
+setTimeout(close, 2600);
+sp.addEventListener("click", close);
 })();
 applyBg();
 loadLink();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { applyBg(); loadLink(); } });
-setInterval(() => { if (wantPlay) loadLink(); }, 120000);   // mientras suena, revisa el panel cada 2 minutos
-setInterval(liveProbe, 30000);                                // ¿empezó alguien a transmitir en vivo?
+setInterval(() => { if (wantPlay) loadLink(); }, 120000); // mientras suena, revisa el panel cada 2 minutos
+setInterval(liveProbe, 30000); // ¿empezó alguien a transmitir en vivo?
 $("play").addEventListener("click", () => setTimeout(liveProbe, 1500));
 // cuando suena el respaldo, cambia de radio a la hora programada
 setInterval(() => { if (wantPlay && source !== "main" && urlFor(source) !== playingUrl) start(); }, 30000);
