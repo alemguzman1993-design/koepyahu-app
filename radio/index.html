@@ -272,19 +272,34 @@ $("play").setAttribute("aria-label", playing ? "Pausar" : "Escuchar");
 $("logo").classList.toggle("paused", !playing);
 }
 function start() {
-clearTimeout(retryTimer);
+clearTimeout(retryTimer); retryTimer = null;
 wantPlay = true;
 setStatus("Conectando...");
 playingUrl = urlFor(source);
 audio.src = playingUrl + (playingUrl.includes("?") ? "&" : "?") + "r=" + Date.now(); // siempre en vivo, sin caché
-audio.play().catch(() => { setStatus("Tocá ▶ para escuchar"); wantPlay = false; setUi(false); });
+tryPlay();
 setUi(true);
 showSource();
 mediaSession(source === "main" ? "" : source === "live" ? "En vivo: " + cfg.live.name : backupNow().name);
 }
+// Si el navegador no deja sonar: solo pide un toque cuando de verdad hace falta.
+// Un corte o un cambio de radio a mitad de camino NO apaga la radio: se reconecta sola.
+function tryPlay() {
+audio.play().catch((e) => {
+if (!wantPlay) return;
+const n = e && e.name;
+if (n === "AbortError") {                  // se cambió de radio mientras arrancaba: reintenta solo
+setTimeout(() => { if (wantPlay && audio.paused && !retryTimer) tryPlay(); }, 3000); return;
+}
+if (n === "NotAllowedError") {             // el navegador pide que la persona toque ▶ (solo al abrir)
+wantPlay = false; setUi(false); setStatus("Tocá ▶ para escuchar"); return;
+}
+reconnect();
+});
+}
 function stop() {
 wantPlay = false;
-clearTimeout(retryTimer); stopProbe();
+clearTimeout(retryTimer); retryTimer = null; stopProbe();
 audio.pause(); audio.removeAttribute("src"); audio.load();
 setUi(false); setStatus("Pausado"); $("now").textContent = "";
 }
@@ -293,16 +308,16 @@ if (!wantPlay) return;
 if (source === "live") { liveEnd(); return; }
 if (source === "main" && cfg.auto && hasBackup() && navigator.onLine) {
 fails++;
-if (fails >= 2) { // la radio no responde (¿se fue la luz?): pasar al respaldo
+if (fails >= 3) {                      // la radio no responde (¿se fue la luz?): pasar al respaldo
 fails = 0; retry = 0; source = "auto";
 scheduleProbe(); start(); return;
 }
 }
 retry++;
-const wait = Math.min(15000, 2000 * retry);
+const wait = Math.min(10000, 1500 * retry);
 setStatus(navigator.onLine ? "Reconectando..." : "Sin Internet: esperando señal...");
 clearTimeout(retryTimer);
-retryTimer = setTimeout(async () => { await loadLink(); if (wantPlay) start(); }, wait);
+retryTimer = setTimeout(async () => { retryTimer = null; await loadLink(); if (wantPlay) start(); }, wait);
 }
 
 // Mientras suena el respaldo automático, cada 30 segundos se prueba en silencio si la radio volvió.
@@ -319,8 +334,8 @@ const r = await fetch(u.origin + "/status-json.xsl?t=" + Date.now(), { cache: "n
 clearTimeout(to);
 if (!r.ok) return null;
 const j = await r.json();
-return !!(j && j.icestats && j.icestats.source);   // true = al aire, false = servidor prendido pero sin transmitir
-} catch (e) { return null; }                       // apagada, sin Internet o no se puede saber así
+return !!(j && j.icestats && j.icestats.source); // true = al aire, false = servidor prendido pero sin transmitir
+} catch (e) { return null; } // apagada, sin Internet o no se puede saber así
 }
 function backToMain() {
 if (source === "auto" && wantPlay) { source = "main"; fails = 0; stopProbe(); start(); }
@@ -350,7 +365,18 @@ audio.addEventListener("playing", () => { retry = 0; if (source === "main") fail
 audio.addEventListener("waiting", () => wantPlay && setStatus("Cargando..."));
 audio.addEventListener("error", reconnect);
 audio.addEventListener("ended", reconnect);
-audio.addEventListener("stalled", () => { if (wantPlay) setTimeout(() => { if (audio.readyState < 3) reconnect(); }, 8000); });
+audio.addEventListener("stalled", () => { if (wantPlay) setTimeout(() => { if (wantPlay && audio.readyState < 3) reconnect(); }, 8000); });
+// si el celular la pausa solo (corte de red, otra app que sonó un momento), vuelve a sonar
+audio.addEventListener("pause", () => { if (wantPlay) setTimeout(() => { if (wantPlay && audio.paused) tryPlay(); }, 1500); });
+// vigilante: cada 5 segundos mira que el audio avance; si lleva 20 s trabado, reconecta sola
+let lastT = -1, stuckSince = 0;
+setInterval(() => {
+if (!wantPlay || retryTimer) { stuckSince = 0; return; }
+const t = audio.currentTime;
+if (t !== lastT && !audio.paused) { lastT = t; stuckSince = 0; return; }
+if (!stuckSince) { stuckSince = Date.now(); return; }
+if (Date.now() - stuckSince > 20000) { stuckSince = 0; lastT = -1; reconnect(); }
+}, 5000);
 window.addEventListener("online", () => { if (wantPlay && audio.paused) start(); });
 $("play").onclick = () => (wantPlay ? stop() : start());
 $("vol").oninput = (e) => { audio.volume = +e.target.value; store("vol", e.target.value); };
