@@ -305,19 +305,38 @@ clearTimeout(retryTimer);
 retryTimer = setTimeout(async () => { await loadLink(); if (wantPlay) start(); }, wait);
 }
 
-// Mientras suena el respaldo automático, cada minuto se prueba en silencio si la radio volvió.
+// Mientras suena el respaldo automático, cada 30 segundos se prueba en silencio si la radio volvió.
+// Primero se pregunta al servidor de AlemCast si está al aire (funciona aunque la pantalla esté
+// apagada); si no se puede saber así, se prueba abriendo el audio sin sonido.
 function stopProbe() { clearInterval(probeTimer); probeTimer = null; }
-function scheduleProbe() { if (!probeTimer) probeTimer = setInterval(probeMain, 60000); }
-function probeMain() {
+function scheduleProbe() { if (!probeTimer) probeTimer = setInterval(probeMain, 30000); }
+async function mainOnAir() {
+try {
+const u = new URL(cfg.main);
+const ctl = new AbortController();
+const to = setTimeout(() => ctl.abort(), 8000);
+const r = await fetch(u.origin + "/status-json.xsl?t=" + Date.now(), { cache: "no-store", signal: ctl.signal });
+clearTimeout(to);
+if (!r.ok) return null;
+const j = await r.json();
+return !!(j && j.icestats && j.icestats.source);   // true = al aire, false = servidor prendido pero sin transmitir
+} catch (e) { return null; }                       // apagada, sin Internet o no se puede saber así
+}
+function backToMain() {
+if (source === "auto" && wantPlay) { source = "main"; fails = 0; stopProbe(); start(); }
+}
+async function probeMain() {
 if (source !== "auto" || probing || !wantPlay) return;
 probing = true;
+const st = await mainOnAir();
+if (st !== null) { probing = false; if (st) backToMain(); return; }
 const t = new Audio();
 t.muted = true; t.preload = "auto";
 let done = false;
 const finish = (ok) => {
 if (done) return; done = true; probing = false;
 t.pause(); t.removeAttribute("src"); t.load();
-if (ok && source === "auto" && wantPlay) { source = "main"; fails = 0; stopProbe(); start(); }
+if (ok) backToMain();
 };
 t.addEventListener("canplay", () => finish(true));
 t.addEventListener("playing", () => finish(true));
@@ -440,7 +459,7 @@ sp.addEventListener("click", close);
 })();
 applyBg();
 loadLink();
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { applyBg(); loadLink(); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { applyBg(); loadLink(); probeMain(); } });
 setInterval(() => { if (wantPlay) loadLink(); }, 120000); // mientras suena, revisa el panel cada 2 minutos
 setInterval(liveProbe, 30000); // ¿empezó alguien a transmitir en vivo?
 $("play").addEventListener("click", () => setTimeout(liveProbe, 1500));
